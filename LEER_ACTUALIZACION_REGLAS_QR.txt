@@ -1,0 +1,12 @@
+ERP METROLÓGICO V1.1.408 — ACTIVACIÓN QR ELISA
+
+1. Abra Firebase Console y seleccione el proyecto metrológico.
+2. Firestore Database > Reglas. Guarde una copia de las reglas actuales.
+3. Copie TODO el contenido de firestore.rules y pulse Publicar.
+4. Regrese al ERP V1.1.408 y pulse Reintentar sincronización.
+5. Compruebe los indicadores y escanee EI-328.
+
+Los campos publicTechnical y publicHistory ya están autorizados en este archivo.
+No es necesario redesplegar Netlify si ya utiliza V1.1.408.
+No se modifican los permisos de las colecciones internas.
+La publicación de reglas debe realizarse en Firebase; subir a GitHub no basta.

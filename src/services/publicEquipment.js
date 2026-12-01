@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, runTransaction } from 'firebase/firestore';
 import { db } from './firebase.js';
 
 const clean=v=>typeof v==='string'?v.trim():(v??'');
@@ -70,25 +70,21 @@ export async function publishPublicEquipmentStatus(id,e={}){
   if(!id||!code) return;
   const ref=doc(db,'publicEquipmentStatus',code);
   const payload=publicEquipmentSnapshot(id,e);
-  // V1.1.172: nunca degradar un QR multiparámetro a una sola calibración por una
-  // publicación parcial. Si el cálculo derivado llega temporalmente sin filas,
-  // conservar el último detalle público válido.
-  if(Array.isArray(payload.calibrationMethods)&&payload.calibrationMethods.length===0){
-    try{
-      const previous=await getDoc(ref);
-      const old=previous.exists()?previous.data():null;
-      if(Array.isArray(old?.calibrationMethods)&&old.calibrationMethods.length>0){
-        delete payload.calibrationMethods;
-      }
-    }catch(_){ delete payload.calibrationMethods; }
-  }
-  if(Array.isArray(e.publicHistory)){
-    const previous=await getDoc(ref);
-    const old=previous.exists()?previous.data():{};
+  const allowed=new Set(['equipmentId','code','name','status','brand','model','calibration','verification','maintenance','correction','labelInstalled','publicSchemaVersion','updatedAt','controlModalities','calibrationMethods','publicTechnical','publicHistory']);
+  let legacy=[],operation='lectura';
+  try{await runTransaction(db,async tx=>{
+    const previous=await tx.get(ref),old=previous.exists()?previous.data():{};
+    operation=previous.exists()?'actualización':'creación';
+    if(old.equipmentId && old.equipmentId!==String(id)) throw new Error('Conflicto de identificación: el QR pertenece a otro equipo.');
+    const next={...payload};
+    if(Array.isArray(next.calibrationMethods)&&!next.calibrationMethods.length&&old.calibrationMethods?.length)delete next.calibrationMethods;
+    legacy=Object.keys(old).filter(k=>!allowed.has(k));
     const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
-    if(Object.keys(payload).filter(k=>k!=='updatedAt').every(k=>JSON.stringify(stable(old[k]))===JSON.stringify(stable(payload[k]))))return;
-  }
-  await setDoc(ref,payload,{merge:true});
+    if(!legacy.length&&Object.keys(next).filter(k=>k!=='updatedAt').every(k=>JSON.stringify(stable(old[k]))===JSON.stringify(stable(next[k]))))return;
+    const retained=Object.fromEntries(Object.entries(old).filter(([k])=>allowed.has(k)));
+    tx.set(ref,{...retained,...next});
+  });}catch(err){throw Object.assign(new Error(`${err.message} | QR: ${code} | Campos antiguos: ${legacy.join(', ')||'ninguno detectado'} | Operación: ${operation}`),{code:err.code});}
+
 }
 
 export async function getPublicEquipmentStatus(key){

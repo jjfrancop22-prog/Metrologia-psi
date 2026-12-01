@@ -25,6 +25,7 @@ service cloud.firestore {
 
 
     match /publicEquipmentStatus/{equipmentCode} {
+      // V1.1.408 — QR ELISA: ficha técnica e historial autorizados.
       // QR público: permite leer un equipo concreto, nunca enumerar el inventario.
       allow get: if true;
       allow list: if false;
