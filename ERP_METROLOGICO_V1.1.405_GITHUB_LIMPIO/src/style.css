@@ -1,0 +1,11 @@
+/* Captador MP: panel documental y lectura auditables */
+.cpq-certificate-editor{border:1px solid #9bbdd8;background:#f5f9fd;border-radius:12px;padding:18px;margin:16px 0}
+.cpq-certificate-editor .form-grid{margin-top:12px}
+.cpq-certificate-editor .field label{font-weight:650;color:#234d72}
+#cpqCalc .derived-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0;border:1px solid #bdd0df;border-radius:9px;overflow:hidden;margin:12px 0}
+#cpqCalc .derived-grid>div{border-right:1px solid #bdd0df;border-bottom:1px solid #bdd0df;padding:12px;background:#fff;min-width:0}
+#cpqCalc .derived-grid small{display:block;line-height:1.45;color:#365570}
+#cpqCalc .derived-grid strong{display:block;margin-top:6px;font-size:1.08rem;color:#103a5a;overflow-wrap:anywhere}
+#cpqCalc .met-table{border-collapse:collapse;width:100%}
+#cpqCalc .met-table th,#cpqCalc .met-table td{border:1px solid #b8cedf;padding:11px;text-align:left}
+#cpqCalc .met-table th{background:#dcebf6;color:#184c74}

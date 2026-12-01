@@ -1,0 +1,1 @@
+V1.1.377: Nueva plantilla PSI-PG0416 de mantenimiento para mufla EI-328, materiales, actividades, comprobaciones y controles condicionales. No altera calibración externa ni certificados. Criterio ±10 °C requiere aprobación vigente.

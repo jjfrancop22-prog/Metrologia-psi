@@ -1,0 +1,1 @@
+V1.1.263 - Plantilla PSI-PG0416 mantenimiento sorbonas/campanas de extracción. Base V1.1.262. Reconocimiento EI-262 Biobase FH1200, catálogo y formato con actividades, controles, materiales y fotografías. No cambia criterios de aceptación ni firma. Validación: node --check src/main.js. Pendiente prueba en navegador/Firebase.

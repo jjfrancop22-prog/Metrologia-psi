@@ -1,0 +1,1 @@
+V1.1.378: plantillas de ficha técnica dinámica para purificador Direct-Q 3 y familia general. Datos aportados por usuario, sujetos a revisión de manual/variante. Sin cambios en Firebase, programas ni registros.

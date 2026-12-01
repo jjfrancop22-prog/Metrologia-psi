@@ -1,0 +1,1 @@
+V1.1.383: mejoras visuales aisladas para formulario Captador MP EI-332, tabla de 10 lecturas con bordes, paneles ELISA y filas con bordes en PDF. Se conserva lógica metrológica, trazabilidad y firma. El EMP sigue sujeto a aprobación del procedimiento.
