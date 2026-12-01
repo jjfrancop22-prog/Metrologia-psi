@@ -9,6 +9,8 @@ const FIELD_MOBILE_MODE = location.pathname.replace(/\/+$/,'')==='/campo' || new
 import { firebaseConfigured, firebaseInitError } from './services/firebase.js';
 import { login, logout, observeAuth, touchSession, sessionIsFresh, SESSION_IDLE_MINUTES } from './services/auth.js';
 import { observeEquipment, observeSystemStatus, heartbeat } from './services/sync.js';
+import { collection, getDocs, query, where, onSnapshot } from 'firebase/firestore';
+import { db } from './services/firebase.js';
 import { getPublicEquipmentStatus, publishPublicEquipmentStatus } from './services/publicEquipment.js';
 import { observeCatalogs, addCatalogItem } from './services/catalogs.js';
 import { createEquipment, updateEquipment, changeEquipmentStatus, updateEquipmentDocumentStatus, updateEquipmentCurrentControl } from './services/equipment.js';
@@ -2294,8 +2296,12 @@ function calibrationMethodAggregate(e){
  const rows=calibrationMethodStatusRows(e);if(!rows.length)return null;
  const counts={VENCIDA:0,PROXIMA:0,VIGENTE:0,OTRA:0};rows.forEach(r=>{const k=String(r.status||'').toUpperCase();if(k==='VENCIDA'||k==='HOY')counts.VENCIDA++;else if(k==='PROXIMA')counts.PROXIMA++;else if(k==='VIGENTE'||k==='PROGRAMADA')counts.VIGENTE++;else counts.OTRA++});return {rows,counts};
 }
-async function publishDerivedPublicEquipment(e){
+async function publishDerivedPublicEquipment(e, sources=null){
  if(!e?.id||!e?.code)return;
+ const previousSources=[equipment,dossier,programPlans];
+ let derived;
+ if(sources?.equipment){equipment=sources.equipment;dossier=sources.docs;programPlans=sources.plans;}
+ try{
  const publicCalibrationMethods=calibrationMethodStatusRows(e);
  const items=buildProgramItems().filter(i=>i.equipment?.id===e.id);
  const perModality=(type,modality)=>{
@@ -2311,7 +2317,14 @@ async function publishDerivedPublicEquipment(e){
   return {applies:true,...governing,records};
  };
  const publicModalities={calibrationInternal:perModality('CALIBRATION','INTERNAL'),calibrationExternal:perModality('CALIBRATION','EXTERNAL'),verificationInternal:perModality('VERIFICATION','INTERNAL'),verificationExternal:perModality('VERIFICATION','EXTERNAL'),maintenanceInternal:perModality('MAINTENANCE','INTERNAL'),maintenanceExternal:perModality('MAINTENANCE','EXTERNAL')};
- const derived={...e,publicCalibrationMethods,publicModalities,currentControl:{...(e.currentControl||{}),calibration:publicControlFromProgram(e,'CALIBRATION'),verification:publicControlFromProgram(e,'VERIFICATION'),maintenance:publicControlFromProgram(e,'MAINTENANCE')}};
+ derived={...e,publicCalibrationMethods,publicModalities,currentControl:{...(e.currentControl||{}),calibration:publicControlFromProgram(e,'CALIBRATION'),verification:publicControlFromProgram(e,'VERIFICATION'),maintenance:publicControlFromProgram(e,'MAINTENANCE')}};
+ }finally{[equipment,dossier,programPlans]=previousSources;}
+ const [docs,manual]=sources ? [sources.docs,sources.manual].map(rows=>({docs:rows.filter(x=>x.equipmentId===e.id).map(x=>({data:()=>x}))})) : await Promise.all(['equipmentDocuments','operationsHistory'].map(name=>getDocs(query(collection(db,name),where('equipmentId','==',e.id)))));
+ const rows=[];
+ for(const d of docs.docs){const x=d.data(),g=x.generatedData||{},[group,label]=historyTypeInfo(x.category);if(!['CALIBRACION','VERIFICACION','MANTENIMIENTO'].includes(group))continue;rows.push({date:historyDateValue(x.issueDate||g.date||x.createdAt),group,label,result:String(g.result||g.decision||g.status||''),signed:!!x.signature?.signed});}
+ for(const d of manual.docs){const x=d.data(),[group,label]=historyTypeInfo(x.type);if(!['CALIBRACION','VERIFICACION','MANTENIMIENTO','OPERACION','ESTADO','INCIDENCIA'].includes(group))continue;rows.push({date:historyDateValue(x.date||x.createdAt),group,label,result:''});}
+ if(e.technical?.commissioningDate&&!manual.docs.some(d=>d.data().type==='PUESTA_MARCHA'))rows.push({date:historyDateValue(e.technical.commissioningDate),group:'OPERACION',label:'Puesta en marcha',result:''});
+ derived.publicHistory=rows.filter(x=>x.date).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,150);
  await publishPublicEquipmentStatus(e.id,derived);
 }
 
@@ -7943,6 +7956,42 @@ function renderFieldMobile(){
 // Se cancelan al salir para evitar lecturas innecesarias en cada equipo conectado.
 // Los documentos originales permanecen en Firestore; no se borra información.
 let historyListenersActive=false;
+// Publicación automática desde fuentes confirmadas por el servidor. Nunca desde el QR anónimo.
+let qrAutoStop=()=>{};
+function startQrAutoSync(){
+ qrAutoStop();
+ const uid=currentUser?.uid;if(!uid)return;
+ const sources={}, pending=new Set();let timer, running=false, stopped=false;
+ const names=['equipment','equipmentDocuments','metrologyProgram','operationsHistory'];
+ const ready=()=>names.every(n=>sources[n]);
+ const schedule=(delay=1200)=>{clearTimeout(timer);if(!stopped&&ready())timer=setTimeout(flush,delay)};
+ async function flush(){
+  if(stopped||running||currentUser?.uid!==uid)return;
+  running=true;let failed=false;
+  try{
+   for(const id of [...pending]){
+    if(stopped||currentUser?.uid!==uid)break;
+    pending.delete(id);
+    const e=sources.equipment.find(x=>x.id===id);if(!e)continue;
+    try{await publishDerivedPublicEquipment(e,{equipment:sources.equipment,docs:sources.equipmentDocuments,plans:sources.metrologyProgram,manual:sources.operationsHistory});}
+    catch(err){pending.add(id);failed=true;console.warn('Sincronización QR pendiente',e.code,err);}
+   }
+  }finally{running=false;if(!stopped&&pending.size){if(failed)showGlobalToast('QR: sincronización pendiente. Se reintentará automáticamente.','bad');schedule(failed?30000:1200)}}
+ }
+ const stops=names.map(name=>onSnapshot(collection(db,name),{includeMetadataChanges:true},snap=>{
+  if(stopped||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+  const previous=sources[name];const next=snap.docs.map(d=>({id:d.id,...d.data()}));sources[name]=next;
+  if(!previous){if(ready())sources.equipment.forEach(e=>pending.add(e.id));}
+  else{
+   const old=new Map(previous.map(x=>[x.id,x]));
+   for(const row of next){const before=old.get(row.id);old.delete(row.id);if(JSON.stringify(before)!==JSON.stringify(row)){const id=name==='equipment'?row.id:row.equipmentId;if(id)pending.add(id);if(before?.equipmentId&&before.equipmentId!==id)pending.add(before.equipmentId)}}
+   for(const row of old.values()){const id=name==='equipment'?row.id:row.equipmentId;if(id)pending.add(id)}
+  }
+  if(pending.size)schedule();
+ },err=>{console.warn('Fuente QR no disponible',name,err);showGlobalToast('QR: no se pudo consultar una fuente de sincronización. Revise permisos y conexión.','bad')}));
+ qrAutoStop=()=>{stopped=true;clearTimeout(timer);stops.forEach(fn=>fn());pending.clear()};
+}
+
 function syncHistoryListeners(){
  if(FIELD_MOBILE_MODE||!currentUser||startupSyncing)return;
  const needed=currentPage==='history';
@@ -7964,7 +8013,7 @@ function renderApp(){if(FIELD_MOBILE_MODE)return renderFieldMobile();syncHistory
 function renderStartupSync(message='Sincronizando información metrológica…',detail='Conectando con Firebase y validando la información vigente antes de abrir el ERP.'){
  appRoot.innerHTML=`<section class="login ${FIELD_MOBILE_MODE?'field-mobile-login':''}"><div class="login-card"><h1>${FIELD_MOBILE_MODE?'Control de Campo':'Sincronización inicial'}</h1><p>${APP_VERSION} · Modo red / tiempo real</p><div class="derived-box"><b>⏳ ${esc(message)}</b><p>${esc(detail)}</p></div><div class="note">El sistema abre al sincronizar Inventario; el resto de módulos se actualiza según corresponda. Historial y Auditoría se consultan al abrir su sección.</div></div></section>`;
 }
-function stopRealtime(){historyListenersActive=false;unsubEq();unsubStatus();unsubCatalogs();unsubDossier();unsubProgram();unsubMaintenanceTemplates();unsubOperationsHistory();unsubAuditHistory();unsubFieldMovements();unsubFieldConfigs();unsubEq=unsubStatus=unsubCatalogs=unsubDossier=unsubProgram=unsubMaintenanceTemplates=unsubOperationsHistory=unsubAuditHistory=unsubFieldMovements=unsubFieldConfigs=()=>{};}
+function stopRealtime(){qrAutoStop();historyListenersActive=false;unsubEq();unsubStatus();unsubCatalogs();unsubDossier();unsubProgram();unsubMaintenanceTemplates();unsubOperationsHistory();unsubAuditHistory();unsubFieldMovements();unsubFieldConfigs();unsubEq=unsubStatus=unsubCatalogs=unsubDossier=unsubProgram=unsubMaintenanceTemplates=unsubOperationsHistory=unsubAuditHistory=unsubFieldMovements=unsubFieldConfigs=()=>{};}
 function armSessionTimeout(){
  if(sessionTimer)clearInterval(sessionTimer);
  if(!sessionActivityBound){
@@ -8067,12 +8116,13 @@ function renderPublicQrEquipment(e){
  const hasDetailedModes=!!e?.controlModalities&&Object.values(modes).some(m=>m?.applies);
  const issues=hasDetailedModes?Object.values(modes).filter(m=>m?.applies&&['VENCIDA','HOY','SIN_FECHA'].includes(String(m.status||'').toUpperCase())):[];
  const publicDecision=issues.length?'REVISAR CONTROLES':(!hasDetailedModes?'ESTADO POR VERIFICAR':s.decision);
- const publicReason=issues.length?'Existen controles aplicables vencidos o sin fecha. Consulte el detalle antes de utilizar el equipo.':(!hasDetailedModes?'El QR todavía no contiene las modalidades completas. Actualice el QR desde Inventario Maestro.':s.reason);
+ const publicReason=issues.length?'Existen controles aplicables vencidos o sin fecha. Consulte el detalle antes de utilizar el equipo.':(!hasDetailedModes?'El QR todavía no contiene las modalidades completas. La sincronización automática aún está pendiente.':s.reason);
  const publicTone=issues.length||!hasDetailedModes?'warn':s.tone;
  app.innerHTML=`<main style="min-height:100vh;background:#f4f8fc;padding:18px;font-family:Inter,system-ui,-apple-system,sans-serif;color:#1f2c3f">
  <section style="max-width:620px;margin:0 auto;background:white;border:1px solid #d9e4ef;border-radius:24px;overflow:hidden;box-shadow:0 12px 36px #17324d14">
-  <header style="padding:24px;border-bottom:1px solid #e4ebf2"><small style="font-weight:800;color:#607086">LAB-PSI · CONSULTA METROLÓGICA</small><h1 style="margin:8px 0 4px;font-size:30px">${esc(e.code||'Equipo')} · ${esc(e.name||'')}</h1><div style="color:#66758a">Control Maestro público · modalidades aplicables · QR v7</div></header>
-  <div style="padding:20px">
+  <header style="padding:24px;border-bottom:1px solid #e4ebf2"><small style="font-weight:800;color:#607086">LAB-PSI · CONSULTA METROLÓGICA</small><h1 style="margin:8px 0 4px;font-size:30px">${esc(e.code||'Equipo')} · ${esc(e.name||'')}</h1><div style="color:#66758a">Expediente digital · Consulta de solo lectura</div></header>
+  <div style="padding:10px 24px;color:#527568;font-size:12px">Última publicación: ${esc(e.updatedAt?.toDate?.().toLocaleString('es-EC')||'No disponible')}</div><nav class="qr-tabs" aria-label="Expediente digital"><button data-qr-tab="state" aria-selected="true">Estado</button><button data-qr-tab="tech" aria-selected="false">Ficha técnica</button><button data-qr-tab="history" aria-selected="false">Historial</button></nav>
+  <div id="qr-extra" hidden></div><div id="qr-state" style="padding:20px">
    <div style="padding:20px;border-radius:18px;background:${publicTone==='bad'?'#fff0f0':publicTone==='warn'?'#fff8e8':'#edf9f0'};border:1px solid ${publicTone==='bad'?'#efb6b6':publicTone==='warn'?'#ecd392':'#bfe4c8'}"><div style="font-size:12px;font-weight:800;color:#66758a">CONDICIÓN DE USO</div><div style="font-size:28px;font-weight:900;margin-top:5px">${esc(publicDecision)}</div><div style="margin-top:6px">${esc(publicReason)}</div></div>
    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
     <div class="publicCard"><b>Estado del equipo</b><span>${esc(s.status||'—')}</span></div>
@@ -8087,6 +8137,15 @@ function renderPublicQrEquipment(e){
    <p style="font-size:12px;color:#718096;margin:16px 4px 0">Vista pública de solo lectura. No permite editar, firmar ni acceder a otros registros del laboratorio.</p>
   </div>
  </section></main><style>.publicCard{padding:14px;border:1px solid #dce5ee;border-radius:15px;display:flex;flex-direction:column;gap:6px}.publicCard b{font-size:11px;text-transform:uppercase;color:#66758a}.publicCard span{font-weight:800}@media(max-width:520px){.publicCard{grid-column:span 2}}</style>`;
+ const extra=app.querySelector('#qr-extra'),state=app.querySelector('#qr-state');
+ const fields=[['Fabricante','manufacturer'],['Marca','brand'],['Modelo','model'],['Serie','serialNumber'],['Alimentación','powerSupply'],['Temperatura de operación','operatingTemperature'],['Humedad de operación','operatingHumidity'],['Principio','methodPrinciple'],['Puesta en marcha','commissioningDate'],['Uso previsto','intendedUse'],['Restricciones','useRestrictions']];
+ const t=e.publicTechnical;
+ const techRows=()=>fields.filter(([,k])=>t?.[k]).map(([l,k])=>[l,t[k]]).concat((t?.characteristics||[]).map(x=>[x.magnitude||'Magnitud',[x.workingRange,x.unit,x.resolution?'Resolución: '+x.resolution:'',x.empCriterion?'EMP: '+x.empCriterion:''].filter(Boolean).join(' · ')]));
+ const historyRows=()=> (e.publicHistory||[]).filter(x=>(!extra.querySelector('#qr-year')?.value||x.date.startsWith(extra.querySelector('#qr-year').value))&&(!extra.querySelector('#qr-group')?.value||x.group===extra.querySelector('#qr-group').value));
+ async function pdf(kind,download){const rows=kind==='tech'?techRows():historyRows().map(x=>[x.date+' · '+x.label,[x.result,x.signed?'Firmado P12':''].filter(Boolean).join(' · ')]);const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);let page,y;const safe=v=>Array.from(String(v||'—')).map(c=>{try{font.encodeText(c);return c}catch{return '?'}}).join('');const next=()=>{page=pdf.addPage([595,842]);y=800;page.drawText('LAB-PSI | '+safe(e.code),{x:40,y,size:12,font:bold,color:rgb(.05,.35,.30)});y-=26;page.drawText(kind==='tech'?'FICHA TÉCNICA - CONSULTA PÚBLICA':'HOJA DE VIDA - CONSULTA PÚBLICA',{x:40,y,size:15,font:bold});y-=24;};next();for(const [a,b] of rows){for(const line of [a,b]){let rest=safe(line);while(rest.length){if(y<55)next();let n=Math.min(rest.length,90);while(n>1&&font.widthOfTextAtSize(rest.slice(0,n),10)>510)n--;page.drawText(rest.slice(0,n),{x:40,y,size:10,font});rest=rest.slice(n);y-=15;}}y-=9;}const url=URL.createObjectURL(new Blob([await pdf.save()],{type:'application/pdf'}));if(download){const a=document.createElement('a');a.href=url;a.download=e.code+'_'+kind+'.pdf';a.click();}else{const frame=extra.querySelector('iframe');frame.src=url;frame.hidden=false;}setTimeout(()=>URL.revokeObjectURL(url),300000);}
+ const buttons=kind=>`<div class="qr-actions"><button data-pdf="view">Ver PDF</button><button data-pdf="download">Descargar PDF</button></div><iframe hidden title="Vista previa PDF" style="width:100%;height:65vh;border:1px solid #dce5ee"></iframe><small>PDF de consulta generado desde datos publicados; no sustituye el original firmado.</small>`;
+ const empty='<p class="qr-empty">Información aún no publicada. La sincronización automática aún está pendiente.</p>';
+ app.querySelectorAll('[data-qr-tab]').forEach(btn=>btn.onclick=()=>{const kind=btn.dataset.qrTab;app.querySelectorAll('[data-qr-tab]').forEach(b=>b.setAttribute('aria-selected',String(b===btn)));state.hidden=kind!=='state';extra.hidden=kind==='state';if(kind==='state')return;if(kind==='tech'){extra.innerHTML='<h2>Ficha técnica</h2>'+(!t?empty:techRows().map(([l,v])=>`<div class="qr-row"><small>${esc(l)}</small><strong>${esc(v)}</strong></div>`).join('')+buttons(kind));}else{extra.innerHTML='<h2>Hoja de vida</h2>'+(!Array.isArray(e.publicHistory)?empty:`<div class="qr-filters"><select id="qr-year" aria-label="Año"><option value="">Todos los años</option>${[...new Set(e.publicHistory.map(x=>x.date.slice(0,4)))].map(y=>`<option>${esc(y)}</option>`).join('')}</select><select id="qr-group" aria-label="Tipo"><option value="">Todas las operaciones</option>${[...new Set(e.publicHistory.map(x=>x.group))].map(g=>`<option>${esc(g)}</option>`).join('')}</select></div><div id="qr-events"></div>${buttons(kind)}`);const draw=()=>{const box=extra.querySelector('#qr-events');if(box)box.innerHTML=historyRows().map(x=>`<article class="qr-event"><small>${esc(x.date)}</small><strong>${esc(x.label)}</strong><div>${esc(x.result||'Registrado')}${x.signed?' · Firmado P12':''}</div></article>`).join('')||'<p>Sin operaciones para esta selección.</p>';};extra.querySelectorAll('select').forEach(x=>x.onchange=draw);draw();}extra.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>pdf(kind,b.dataset.pdf==='download').catch(err=>alert('No se pudo generar PDF: '+err.message)));});
 }
 async function startPublicQrPortal(){
  const key=PUBLIC_QR_PARAMS.get('equipment');
@@ -8112,6 +8171,7 @@ if(PUBLIC_QR_MODE){
    return;
   }
   await startRealtimeSession(user);
+  if(currentUser?.uid===user.uid&&!startupSyncError)startQrAutoSync();
  })}catch(err){renderLogin(`No se pudo iniciar: ${err?.message||String(err)}`)}
 }
 window.addEventListener('online',()=>{networkOnline=null;if(PUBLIC_QR_MODE){startPublicQrPortal();return}if(!currentUser)renderLogin();else if(!startupSyncing){showGlobalToast('Conexión restablecida. Firebase continúa sincronizando en tiempo real.','ok');realtimeRender()}});

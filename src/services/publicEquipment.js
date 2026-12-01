@@ -55,11 +55,13 @@ export function publicEquipmentSnapshot(id,e={}){
     brand:clean(e.technical?.brand),
     model:clean(e.technical?.model),
     calibration,verification,maintenance,
+    ...(e.technical?{publicTechnical:{manufacturer:clean(e.technical.manufacturer),brand:clean(e.technical.brand),model:clean(e.technical.model),serialNumber:clean(e.technical.serialNumber),powerSupply:clean(e.technical.powerSupply),operatingTemperature:clean(e.technical.operatingTemperature),operatingHumidity:clean(e.technical.operatingHumidity),methodPrinciple:clean(e.technical.methodPrinciple),commissioningDate:date(e.technical.commissioningDate),intendedUse:clean(e.intendedUse),useRestrictions:clean(e.useRestrictions),characteristics:(e.metrologicalCharacteristics||[]).map(x=>({magnitude:clean(x.magnitude),unit:clean(x.unit),workingRange:clean(x.workingRange),resolution:clean(x.resolution),accuracySpecification:clean(x.accuracySpecification),empCriterion:clean(x.empCriterion)}))}}:{}),
+    ...(Array.isArray(e.publicHistory)?{publicHistory:e.publicHistory}:{}),
     ...(e.publicModalities?{controlModalities:e.publicModalities}:{}),
     ...(hasCalibrationMethods?{calibrationMethods}:{}),
     correction:(()=>{const cc=e.correctionControl||{},app=String(cc.applicability||'POR_EVALUAR');if(app==='NO_APLICA')return {applicability:app,label:'NO APLICA'};if(app!=='APLICA')return {applicability:app,label:'POR EVALUAR'};const calDate=calibration.lastDate||'',review=String(cc.reviewedAt||'').slice(0,10),needsReview=!!(calDate&&(!review||calDate>review));return {applicability:app,label:needsReview?'REVISAR · NUEVA CALIBRACIÓN':'APLICA · CONSULTAR VALORES',type:clean(cc.type),applicationMethod:clean(cc.applicationMethod),source:clean(cc.source),values:(cc.values||[]).map(x=>({point:clean(x.point),referenceValue:clean(x.referenceValue),correction:clean(x.correction),unit:clean(x.unit)}))};})(),
     labelInstalled:e.identificationLabel?.installed===true,
-    publicSchemaVersion:7,
+    publicSchemaVersion:8,
     updatedAt:serverTimestamp()
   };
 }
@@ -79,6 +81,12 @@ export async function publishPublicEquipmentStatus(id,e={}){
         delete payload.calibrationMethods;
       }
     }catch(_){ delete payload.calibrationMethods; }
+  }
+  if(Array.isArray(e.publicHistory)){
+    const previous=await getDoc(ref);
+    const old=previous.exists()?previous.data():{};
+    const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
+    if(Object.keys(payload).filter(k=>k!=='updatedAt').every(k=>JSON.stringify(stable(old[k]))===JSON.stringify(stable(payload[k]))))return;
   }
   await setDoc(ref,payload,{merge:true});
 }

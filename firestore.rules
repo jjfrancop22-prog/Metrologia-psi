@@ -33,7 +33,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'equipmentId','code','name','status','brand','model',
           'calibration','verification','maintenance','correction','labelInstalled',
-          'publicSchemaVersion','updatedAt','controlModalities','calibrationMethods'
+          'publicSchemaVersion','updatedAt','controlModalities','calibrationMethods','publicTechnical','publicHistory'
         ]);
       allow delete: if false;
     }
