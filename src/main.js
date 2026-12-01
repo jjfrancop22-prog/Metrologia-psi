@@ -178,11 +178,13 @@ function renderInventory(){
  const content=`<section class="content inventory-page"><div class="app-section-eyebrow">PSI / GESTIÓN METROLÓGICA / INVENTARIO</div><div class="module-title"><div><h1>Inventario Maestro</h1><p>Fuente maestra de identificación, características y planificación. Los resultados ejecutados serán alimentados por los módulos posteriores.</p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" id="bulkQrLabels">🏷️ Etiquetas QR · PDF masivo</button><button class="btn btn-primary" id="newEquipment">＋ Nuevo equipo</button></div></div>
  <div class="kpis"><div class="kpi"><strong>${counts.total}</strong><span>Total registrados</span></div><div class="kpi"><strong>${counts.activo}</strong><span>Activos</span></div><div class="kpi"><strong>${counts.maint}</strong><span>En mantenimiento</span></div><div class="kpi"><strong>${counts.restricted}</strong><span>Restringidos / fuera de servicio</span></div></div>
  <section class="inventory-insights" aria-label="Resumen de alertas metrológicas"><div class="insight-heading"><div><span class="insight-kicker">SEGUIMIENTO INTELIGENTE</span><h2>Estado del control metrológico</h2><p>Indicadores calculados a partir de las actividades del programa; no modifican registros.</p></div><button class="btn btn-secondary" id="openInventoryAlerts">Ver centro de alertas →</button></div><div class="insight-grid">${[['overdue','Vencidas','Atención prioritaria','critical'],['due','Vencen hoy','Revisar hoy','warning'],['soon','Próximas','Planificar intervención','soft'],['unscheduled','Sin fecha','Revisar programación','neutral']].map(([key,label,sub,tone])=>`<button type="button" class="insight-card ${tone} ${inventoryRiskFilter===key?'selected':''}" data-risk="${key}"><strong>${risk.grouped[key].size}</strong><span>${label}</span><small>${sub}</small></button>`).join('')}</div><p class="insight-note">Conteo de equipos únicos con actividades en cada condición. Un equipo puede figurar en más de una categoría. «Por condición» no se considera vencido.</p></section>
+ <section class="inventory-insights" style="border-color:#b8d9cf;background:#f4faf7"><div class="insight-heading"><div><span class="insight-kicker">EXPEDIENTE DIGITAL QR · ELISA</span><h2>Sincronización automática</h2><p id="qrSyncSummary" role="status"></p><small id="qrSyncDetail"></small></div><button class="btn btn-secondary" id="qrSyncRetry">Reintentar sincronización</button></div></section>
  <div class="panel"><div class="inventory-toolbar"><input id="searchEq" class="control" aria-label="Buscar equipos" placeholder="⌕  Buscar equipo, código, marca, modelo, serie o ubicación..." value="${esc(filters.q)}"><select id="filterStatus" class="control"><option value="">Todos los estados</option>${['ACTIVO','EN MANTENIMIENTO','RESTRINGIDO','FUERA DE SERVICIO','BAJA'].map(x=>`<option ${filters.status===x?'selected':''}>${x}</option>`).join('')}</select><select id="filterLocation" class="control"><option value="">Todas las ubicaciones</option>${locations.map(x=>`<option ${filters.location===x?'selected':''}>${esc(x)}</option>`).join('')}</select></div>
  <div class="inventory-list-head"><div><strong>Equipos registrados</strong><small>${rows.length} coincidencia(s) · ${inventoryRiskFilter==='ALL'?'Todos los controles':'Filtro de alerta activo'}</small></div><div class="inventory-list-controls"><button class="icon-btn" id="resetInventoryFilters">Limpiar filtros</button><label for="inventoryPageSize">Mostrar</label><select id="inventoryPageSize" class="control"><option value="10" ${inventoryPageSize===10?'selected':''}>10</option><option value="25" ${inventoryPageSize===25?'selected':''}>25</option><option value="50" ${inventoryPageSize===50?'selected':''}>50</option></select></div></div>
  <div class="table-wrap"><table class="equipment-table"><thead><tr><th>Código</th><th>Equipo</th><th>Ubicación</th><th>Estado</th><th>Ficha maestra</th><th>Control metrológico vigente</th><th>Responsable</th><th>Acciones</th></tr></thead><tbody>${visibleRows.length?visibleRows.map(e=>`<tr><td><b class="code">${esc(e.code)}</b></td><td><b>${esc(e.name)}</b><small>${esc([e.technical?.brand,e.technical?.model,e.technical?.serialNumber].filter(Boolean).join(' · '))}</small></td><td>${esc(e.location||'—')}</td><td>${statusBadge(e.status)}</td><td>${masterStatusForEquipment(e)}</td><td><div class="control-stack">${masterModalities(e)}</div></td><td>${esc(e.responsible||'—')}</td><td><div class="row-actions inventory-actions"><button class="icon-btn viewEq" data-id="${e.id}">Ver</button><button class="icon-btn editEq" data-id="${e.id}">Editar</button><details class="inventory-more"><summary class="icon-btn" aria-label="Más acciones">Más ▾</summary><div class="inventory-more-menu"><button class="icon-btn statusEq" data-id="${e.id}">Cambiar estado</button><button class="icon-btn refreshQrEq" data-id="${e.id}" title="Publicar modalidades actuales en el QR">Actualizar QR</button></div></details></div></td></tr>`).join(''):`<tr><td colspan="8" class="empty-row">No existen equipos con los filtros seleccionados.</td></tr>`}</tbody></table></div><div class="inventory-pagination"><span>Mostrando ${rows.length?(inventoryPageNumber-1)*inventoryPageSize+1:0}–${Math.min(inventoryPageNumber*inventoryPageSize,rows.length)} de ${rows.length}</span><div><button class="icon-btn" id="inventoryPrev" ${inventoryPageNumber<=1?'disabled':''}>← Anterior</button><span>Página ${inventoryPageNumber} de ${pages}</span><button class="icon-btn" id="inventoryNext" ${inventoryPageNumber>=pages?'disabled':''}>Siguiente →</button></div></div></div>
  <div class="info-banner"><strong>Versión cargada: ${APP_VERSION}</strong> · <strong>Diseño dinámico:</strong> desde Inventario se define la <b>configuración</b>. Las fechas, resultados y documentos reales de calibraciones, verificaciones y mantenimientos aparecerán aquí automáticamente cuando construyamos sus módulos respectivos.</div></section>`;
  shell(content);
+ paintQrSync();document.querySelector('#qrSyncRetry').onclick=()=>startQrAutoSync();
  document.querySelector('#newEquipment').onclick=()=>openEquipmentModal();
  document.querySelector('#bulkQrLabels').onclick=()=>openBulkQrLabels();
  searchEq.oninput=e=>{const pos=e.target.selectionStart;filters.q=e.target.value;inventoryPageNumber=1;renderInventory();const field=document.querySelector('#searchEq');field.focus();field.setSelectionRange(pos,pos)}; filterStatus.onchange=e=>{filters.status=e.target.value;inventoryPageNumber=1;renderInventory()}; filterLocation.onchange=e=>{filters.location=e.target.value;inventoryPageNumber=1;renderInventory()};
@@ -7958,38 +7960,42 @@ function renderFieldMobile(){
 let historyListenersActive=false;
 // Publicación automática desde fuentes confirmadas por el servidor. Nunca desde el QR anónimo.
 let qrAutoStop=()=>{};
+let qrSyncState={total:0,done:new Set(),errors:new Map(),phase:'Esperando sesión',sources:[]};
+function paintQrSync(){
+ const el=document.querySelector('#qrSyncSummary'),detail=document.querySelector('#qrSyncDetail');if(!el||!detail)return;
+ const q=qrSyncState;el.textContent=`${q.phase} · ${q.done.size} sincronizados · ${Math.max(0,q.total-q.done.size-q.errors.size)} pendientes · ${q.errors.size} errores`;
+ detail.textContent=[q.sources.length?'Fuentes pendientes: '+q.sources.join(', '):'',...[...q.errors].slice(0,3).map(([k,v])=>k+': '+v)].filter(Boolean).join(' | ');
+}
 function startQrAutoSync(){
- qrAutoStop();
- const uid=currentUser?.uid;if(!uid)return;
- const sources={}, pending=new Set();let timer, running=false, stopped=false;
+ qrAutoStop();const uid=currentUser?.uid;if(!uid)return;
+ const sources={},pending=new Set(),stops={},retryTimers={};let timer,running=false,stopped=false;
  const names=['equipment','equipmentDocuments','metrologyProgram','operationsHistory'];
- const ready=()=>names.every(n=>sources[n]);
- const schedule=(delay=1200)=>{clearTimeout(timer);if(!stopped&&ready())timer=setTimeout(flush,delay)};
+ const q=qrSyncState={total:equipment.length,done:new Set(),errors:new Map(),phase:'Consultando Firebase',sources:[...names]};paintQrSync();
+ const ready=()=>names.every(n=>Array.isArray(sources[n]));
+ const schedule=(delay=500)=>{clearTimeout(timer);if(!stopped&&ready())timer=setTimeout(flush,delay)};
+ function enqueue(id){if(id){pending.add(id);q.done.delete(id);}}
  async function flush(){
-  if(stopped||running||currentUser?.uid!==uid)return;
-  running=true;let failed=false;
-  try{
-   for(const id of [...pending]){
-    if(stopped||currentUser?.uid!==uid)break;
-    pending.delete(id);
-    const e=sources.equipment.find(x=>x.id===id);if(!e)continue;
-    try{await publishDerivedPublicEquipment(e,{equipment:sources.equipment,docs:sources.equipmentDocuments,plans:sources.metrologyProgram,manual:sources.operationsHistory});}
-    catch(err){pending.add(id);failed=true;console.warn('Sincronización QR pendiente',e.code,err);}
-   }
-  }finally{running=false;if(!stopped&&pending.size){if(failed)showGlobalToast('QR: sincronización pendiente. Se reintentará automáticamente.','bad');schedule(failed?30000:1200)}}
+  if(stopped||running||currentUser?.uid!==uid||!ready())return;
+  running=true;q.phase='Sincronizando';paintQrSync();let failed=false;
+  try{for(const id of [...pending]){
+   if(stopped||currentUser?.uid!==uid)break;
+   pending.delete(id);const e=sources.equipment.find(x=>x.id===id);if(!e){q.done.delete(id);continue;}
+   try{await publishDerivedPublicEquipment(e,{equipment:sources.equipment,docs:sources.equipmentDocuments,plans:sources.metrologyProgram,manual:sources.operationsHistory});if(stopped)break;q.errors.delete(e.code);if(!pending.has(id))q.done.add(id);}
+   catch(err){if(stopped)break;pending.add(id);failed=true;q.errors.set(e.code,String(err?.code||'')+' '+String(err?.message||err));console.warn('QR',e.code,err);}
+   paintQrSync();
+  }}finally{running=false;if(!stopped){q.phase=pending.size?'Pendiente de sincronización':'Información sincronizada';paintQrSync();if(pending.size)schedule(failed?30000:500);}}
  }
- const stops=names.map(name=>onSnapshot(collection(db,name),{includeMetadataChanges:true},snap=>{
+ function accept(name,snap){
   if(stopped||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-  const previous=sources[name];const next=snap.docs.map(d=>({id:d.id,...d.data()}));sources[name]=next;
-  if(!previous){if(ready())sources.equipment.forEach(e=>pending.add(e.id));}
-  else{
-   const old=new Map(previous.map(x=>[x.id,x]));
-   for(const row of next){const before=old.get(row.id);old.delete(row.id);if(JSON.stringify(before)!==JSON.stringify(row)){const id=name==='equipment'?row.id:row.equipmentId;if(id)pending.add(id);if(before?.equipmentId&&before.equipmentId!==id)pending.add(before.equipmentId)}}
-   for(const row of old.values()){const id=name==='equipment'?row.id:row.equipmentId;if(id)pending.add(id)}
-  }
-  if(pending.size)schedule();
- },err=>{console.warn('Fuente QR no disponible',name,err);showGlobalToast('QR: no se pudo consultar una fuente de sincronización. Revise permisos y conexión.','bad')}));
- qrAutoStop=()=>{stopped=true;clearTimeout(timer);stops.forEach(fn=>fn());pending.clear()};
+  const previous=sources[name],next=snap.docs.map(d=>({...d.data(),id:d.id}));sources[name]=next;
+  q.sources=names.filter(n=>!Array.isArray(sources[n]));q.errors.delete(name);q.total=sources.equipment?.length||0;
+  if(!previous){if(ready())sources.equipment.forEach(e=>enqueue(e.id));}
+  else{const old=new Map(previous.map(x=>[x.id,x]));for(const row of next){const before=old.get(row.id);old.delete(row.id);if(JSON.stringify(before)!==JSON.stringify(row)){enqueue(name==='equipment'?row.id:row.equipmentId);if(before?.equipmentId!==row.equipmentId)enqueue(before?.equipmentId);}}for(const row of old.values())enqueue(name==='equipment'?row.id:row.equipmentId);}
+  paintQrSync();if(pending.size)schedule();
+ }
+ function listen(name){if(stopped)return;stops[name]?.();stops[name]=onSnapshot(collection(db,name),{includeMetadataChanges:true},snap=>accept(name,snap),err=>{if(stopped)return;q.errors.set(name,String(err?.code||'')+' '+String(err?.message||err));q.phase='Error de fuente Firebase';paintQrSync();retryTimers[name]=setTimeout(()=>listen(name),30000);});}
+ names.forEach(listen);
+ qrAutoStop=()=>{stopped=true;clearTimeout(timer);Object.values(retryTimers).forEach(clearTimeout);Object.values(stops).forEach(fn=>fn());pending.clear();};
 }
 
 function syncHistoryListeners(){
