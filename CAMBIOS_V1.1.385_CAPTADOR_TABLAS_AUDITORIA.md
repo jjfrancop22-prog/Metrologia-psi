@@ -1,0 +1,1 @@
+V1.1.385: Presentación de cálculos del captador MP en cuatro tablas auditables con bordes, operaciones y resultados. No se alteraron fórmulas ni el PDF en esta revisión. Validar funcionamiento en entorno Firebase.

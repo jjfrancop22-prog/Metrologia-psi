@@ -1,0 +1,10 @@
+INICIO FIREBASE PERSISTENTE · V1.1.276
+
+1. La primera vez, abra INICIAR_ERP.command y seleccione el archivo .env de una versión funcional si se solicita.
+2. El iniciador guarda una copia privada en ~/.config/lab-psi/erp-metrologico/.env (permisos 600).
+3. Las siguientes versiones compatibles recuperarán automáticamente ese archivo desde la ubicación permanente.
+4. También funciona con npm run dev, sin usar el iniciador, después de configurar el .env una vez.
+5. No suba el archivo .env a GitHub, Netlify ni a conversaciones.
+6. El iniciador valida el ID de proyecto esperado psi-inventarios2026; no valida conectividad ni permisos de Firebase.
+7. Los avisos de npm audit son independientes del problema .env. No ejecutar npm audit fix --force sin pruebas.
+NOTA: el sistema no puede recuperar credenciales que no existan en ninguna versión; en ese caso debe seleccionarse el .env correcto una sola vez.

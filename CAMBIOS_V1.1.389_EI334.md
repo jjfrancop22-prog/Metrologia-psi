@@ -1,0 +1,1 @@
+V1.1.389: Perfil automático exclusivo EI-334 temperatura 2 a 6 °C (puntos 2 y 6), EMP general editable, lectura filtrada de certificados y comparación por punto. EI-333 conserva puntos -20 y -10 °C. Sin cambios de reglas Firebase. Validar funcionalmente antes de producción.

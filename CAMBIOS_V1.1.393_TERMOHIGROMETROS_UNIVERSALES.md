@@ -1,0 +1,1 @@
+V1.1.393: EMP de temperatura y humedad independientes, editables en cabecera para termohigrómetros; se aplican por magnitud a los cálculos por punto. EI-333 y EI-334 conservan sus perfiles exclusivos. Validar en navegador antes de producción.

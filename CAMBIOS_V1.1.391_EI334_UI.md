@@ -1,0 +1,1 @@
+V1.1.391: EI-334: resumen de certificado y evaluación compactos; campos de error e incertidumbre editables; conservación de deriva e intervalo por punto. EI-333 sin cambios deliberados. Prueba Firebase pendiente.

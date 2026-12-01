@@ -1,0 +1,9 @@
+ERP V1.1.273 - INICIO LOCAL AUTOMATICO
+
+1. Descomprima el ZIP.
+2. Abra INICIAR_ERP.command (doble clic o desde Terminal: ./INICIAR_ERP.command).
+3. El sistema busca un .env valido en carpetas de versiones cercanas y en Downloads, Documents y Desktop.
+4. Si no lo encuentra, solicite el .env de una version local funcional y arrastre su ruta a Terminal.
+5. Abra http://localhost:5173/ cuando Vite indique que esta listo.
+
+No se incluyen claves de Firebase en este ZIP. No suba .env a GitHub.

@@ -28,7 +28,6 @@ export const SESSION_IDLE_MINUTES=30;
 
 export async function login(email, password){
   if(!firebaseConfigured) throw new Error('Firebase aún no está configurado en .env');
-  if(!navigator.onLine) throw new Error('Sin conexión a Internet. Conéctese a la red antes de iniciar sesión.');
   // Se marca el intento antes de autenticar para que onAuthStateChanged no descarte
   // la sesión recién creada durante el mismo ciclo de inicio de sesión.
   touchSession();
