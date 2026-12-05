@@ -1,0 +1,2 @@
+# V1.1.410 — Disponibilidad 6.4.1
+Vista derivada del inventario maestro, categorías por prefijo EI/MV/PF y registros por clasificar. PDF PG0401-04 por categoría completa y CSV filtrado. No modifica registros ni reglas Firebase. Estado conservador orientativo; revisar decisiones y cobertura. No incluye archivo central, QR documental, matriz por método ni integración SGC; quedan para siguiente etapa. No se importan listados históricos. Fecha de baja se muestra solo si existe explícitamente. Inicio: npm ci && npm run dev. Reglas existentes sin cambios.
