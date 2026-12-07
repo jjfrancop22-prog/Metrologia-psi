@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'custom' && !request.auth.uid.matches('^sgc-qr-.*'); }
     function isQualityCoordinator() {
       return signedIn()
         && request.auth.token.email != null
@@ -15,6 +15,31 @@ service cloud.firestore {
         && data.signature is map
         && ('signed' in data.signature)
         && data.signature.signed == true;
+    }
+
+    function qrSession() {
+      return request.auth != null && request.auth.token.psiQr == true
+        && request.auth.uid.matches('^sgc-qr-.*')
+        && request.auth.token.psiUntil is int
+        && request.time.toMillis() < request.auth.token.psiUntil * 1000;
+    }
+    match /fieldCheckoutPermits/{id} {
+      allow read, write: if false;
+    }
+    match /qrSignedNotes/{id} {
+      allow read: if isQualityCoordinator() || (qrSession() && resource.data.uid == request.auth.uid);
+      allow create: if qrSession() && request.resource.data.keys().hasOnly(['uid','name','position','scope','code','note','serialized','hash','createdAt'])
+        && request.resource.data.keys().hasAll(['uid','name','position','scope','code','note','serialized','hash','createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name == request.auth.token.psiName
+        && request.resource.data.position == request.auth.token.psiPosition
+        && request.resource.data.scope in ['CAMPO','SERVICIO']
+        && request.resource.data.code is string && request.resource.data.code.size() > 0 && request.resource.data.code.size() <= 40
+        && request.resource.data.note is string && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 500
+        && request.resource.data.serialized is string && request.resource.data.serialized.size() <= 3000
+        && request.resource.data.hash is string && request.resource.data.hash.matches('^[a-f0-9]{64}$')
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /users/{uid} {
@@ -110,8 +135,32 @@ service cloud.firestore {
     }
 
 
+    match /servicePdfArchives/{id} {
+      allow read, write: if false;
+    }
+    match /externalServiceMovements/{id} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.status == 'EN_PROVEEDOR';
+      allow update: if (signedIn() && resource.data.status == 'EN_PROVEEDOR'
+        && request.resource.data.status == 'PENDIENTE_EVALUACION'
+        && request.resource.data.returnedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','returnCondition','documentation','returnNotes','returnedAt','returnedBy','returnedByEmail','returnedPerson','returnFei'])) || (isQualityCoordinator() && resource.data.status == 'PENDIENTE_EVALUACION' && request.resource.data.status in ['CERRADO','BLOQUEADO'] && request.resource.data.closedBy == request.auth.uid && request.resource.data.technicalEvidence is string && request.resource.data.technicalEvidence.size() > 0 && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','technicalEvidence','closedAt','closedBy','closedByEmail','closeFei','documentTrace']) && request.resource.data.closeFei.uid == request.auth.uid && request.resource.data.documentTrace.hash is string && request.resource.data.documentTrace.hash.size() == 64);
+      allow delete: if false;
+    }
+    match /equipmentMovementLocks/{id} {
+      allow read: if signedIn() || qrSession();
+      allow create: if signedIn() && request.resource.data.active == true;
+      allow update: if signedIn() && (resource.data.active == false ||
+        (resource.data.kind == 'FIELD' && request.resource.data.active == false &&
+         request.resource.data.movementId == resource.data.movementId &&
+         getAfter(/databases/$(database)/documents/fieldMovements/$(resource.data.movementId)).data.status == 'CERRADO') || (isQualityCoordinator() && resource.data.kind == 'SERVICE' && request.resource.data.active == false && request.resource.data.movementId == resource.data.movementId && getAfter(/databases/$(database)/documents/externalServiceMovements/$(resource.data.movementId)).data.status == 'CERRADO'));
+      allow delete: if false;
+    }
     match /fieldMovements/{movementId} {
-      allow read, create, update: if signedIn();
+      allow read: if qrSession() && (resource.data.status == 'EN_CAMPO' || resource.data.createdBy == request.auth.uid || resource.data.get('returnedBy','') == request.auth.uid);
+      allow read, create: if signedIn();
+      allow update: if signedIn() && (!('checkoutFei' in resource.data) || request.resource.data.checkoutFei == resource.data.checkoutFei) && (!('returnFei' in resource.data) || request.resource.data.returnFei == resource.data.returnFei);
       allow delete: if false;
     }
     match /fieldEquipmentConfigs/{equipmentId} {

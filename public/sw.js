@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.411';
+const APP_VERSION = '1.1.433';
 const CACHE = `erp-metrologico-v${APP_VERSION}`;
 const APP_SHELL = ['/index.html', '/manifest.webmanifest'];
 

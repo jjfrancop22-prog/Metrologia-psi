@@ -1,7 +1,7 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    function signedIn() { return request.auth != null; }
+    function signedIn() { return request.auth != null && request.auth.token.firebase.sign_in_provider != 'custom' && !request.auth.uid.matches('^sgc-qr-.*'); }
     match /equipment/{equipmentId}/{allPaths=**} {
       allow read: if signedIn();
       allow write: if signedIn() && request.resource.size < 20 * 1024 * 1024;

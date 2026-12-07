@@ -1,4 +1,5 @@
-import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc } from 'firebase/firestore';
+import {movementFei} from './movementFei.js';
+import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, updateDoc, runTransaction } from 'firebase/firestore';
 import { db } from './firebase.js';
 import { writeAudit } from './audit.js';
 
@@ -10,18 +11,29 @@ export async function createFieldMovement(data,user){
   if(!user?.uid) throw new Error('Sesión no disponible.');
   if(!data?.activity||!data?.equipmentId) throw new Error('Seleccione actividad y equipo.');
   const payload={...data,status:'EN_CAMPO',source:'CONTROL_CAMPO_QR',createdAt:serverTimestamp(),createdBy:user.uid,createdByEmail:user.email||''};
-  const ref=await addDoc(collection(db,'fieldMovements'),payload);
+  const ref=doc(collection(db,'fieldMovements'));
+  payload.checkoutFei=await movementFei('FIELD_CHECKOUT',ref.id,data,user);
+  const lock=doc(db,'equipmentMovementLocks',data.equipmentId);
+  await runTransaction(db,async t=>{const l=await t.get(lock);if(l.data()?.active)throw Error('Equipo con movimiento abierto.');t.set(ref,payload);t.set(lock,{active:true,kind:'FIELD',movementId:ref.id});});
   await writeAudit({actorUid:user.uid,action:'FIELD_CHECKOUT',module:'CONTROL_CAMPO_QR',entityId:ref.id,before:null,after:{equipmentId:data.equipmentId,equipmentCode:data.equipmentCode,activity:data.activity,status:'EN_CAMPO'}}).catch(console.warn);
   return ref.id;
 }
 export async function registerFieldReturn(id,data,user){
   if(!user?.uid||!id) throw new Error('Sesión o movimiento no disponible.');
-  await updateDoc(doc(db,'fieldMovements',id),{...data,status:'RETORNO_PENDIENTE',returnedAt:serverTimestamp(),returnedBy:user.uid,returnedByEmail:user.email||''});
-  await writeAudit({actorUid:user.uid,action:'FIELD_RETURN',module:'CONTROL_CAMPO_QR',entityId:id,before:{status:'EN_CAMPO'},after:{status:'RETORNO_PENDIENTE',returnCondition:data.returnCondition||''}}).catch(console.warn);
+  const returnFei=await movementFei('FIELD_RETURN',id,data,user);
+  await runTransaction(db,async t=>{
+    const ref=doc(db,'fieldMovements',id), snap=await t.get(ref), m=snap.data();
+    if(!m||m.status!=='EN_CAMPO')throw Error('Movimiento ya retornado o no disponible.');
+    const lock=doc(db,'equipmentMovementLocks',m.equipmentId), l=await t.get(lock);
+    if(l.data()?.active && (l.data().movementId!==id||l.data().kind!=='FIELD'))throw Error('Existe otro movimiento activo.');
+    t.update(ref,{...data,returnFei,status:'CERRADO',returnedAt:serverTimestamp(),returnedBy:user.uid,returnedByEmail:user.email||'',closedAt:serverTimestamp(),closedBy:user.uid,closedByEmail:user.email||''});
+    if(l.data()?.active)t.set(lock,{active:false,kind:'FIELD',movementId:id});
+  });
+  await writeAudit({actorUid:user.uid,action:'FIELD_RETURN',module:'CONTROL_CAMPO_QR',entityId:id,before:{status:'EN_CAMPO'},after:{status:'CERRADO',returnCondition:data.returnCondition||''}}).catch(console.warn);
 }
 export async function verifyFieldReturn(id,data,user){
   if(!user?.uid||!id) throw new Error('Sesión o movimiento no disponible.');
-  await updateDoc(doc(db,'fieldMovements',id),{...data,status:'CERRADO',closedAt:serverTimestamp(),closedBy:user.uid,closedByEmail:user.email||''});
+  await runTransaction(db,async t=>{const ref=doc(db,'fieldMovements',id),s=await t.get(ref);if(s.data()?.status!=='RETORNO_PENDIENTE')throw Error('Retorno no pendiente.');const lock=doc(db,'equipmentMovementLocks',s.data().equipmentId),l=await t.get(lock);t.update(ref,{...data,status:'CERRADO',closedAt:serverTimestamp(),closedBy:user.uid,closedByEmail:user.email||''});if(l.data()?.movementId===id&&l.data()?.kind==='FIELD')t.set(lock,{active:false,kind:'FIELD',movementId:id});});
   await writeAudit({actorUid:user.uid,action:'FIELD_RETURN_VERIFIED',module:'CONTROL_CAMPO_QR',entityId:id,before:{status:'RETORNO_PENDIENTE'},after:{status:'CERRADO',supervisorCondition:data.supervisorCondition||''}}).catch(console.warn);
 }
 export function observeFieldConfigs(callback,onError=console.error){
