@@ -78,11 +78,12 @@ export async function handler(event){const reply=(statusCode,data)=>({statusCode
  const availableService=(e)=>e.code&&e.name&&e.status&&String(e.status).toUpperCase()!=='BAJA';
  const textField=(key,max,required=true)=>{const v=typeof body[key]==='string'?body[key].trim():'';if(v.length>max||(required&&!v))throw Error('Datos incompletos');return v;};
  if(action==='serviceList'){
- const [eq,locks,fm,sm,own1,own2]=await Promise.all([list('equipment'),query('equipmentMovementLocks','active',[true]),query('fieldMovements','status',fieldStates),query('externalServiceMovements','status',serviceStates),query('externalServiceMovements','createdBy',[claims.sub]),query('externalServiceMovements','returnedBy',[claims.sub])]);
+ const [eq,locks,fm,sm,own1,own2,supplierDoc]=await Promise.all([list('equipment'),query('equipmentMovementLocks','active',[true]),query('fieldMovements','status',fieldStates),query('externalServiceMovements','status',serviceStates),query('externalServiceMovements','createdBy',[claims.sub]),query('externalServiceMovements','returnedBy',[claims.sub]),read('catalogs','suppliers')]);
  const busy=new Set([...locks.map(d=>d.name.split('/').pop()),...[...fm,...sm].map(d=>unpack(d.fields).equipmentId)]);
  const rows=eq.flatMap(d=>{const e=unpack(d.fields),id=d.name.split('/').pop();return availableService(e)&&!busy.has(id)?[{id,code:e.code,name:e.name}]:[];});
  const brief=d=>{const v=unpack(d.fields);return {id:d.name.split('/').pop(),code:v.code,name:v.name,status:v.status,provider:v.provider,service:v.service};};
- return reply(200,{rows,returns:sm.filter(d=>unpack(d.fields).status==='EN_PROVEEDOR').map(brief),history:[...new Map([...own1,...own2].map(d=>[d.name,d])).values()].map(brief)});
+ const providers=[...new Map([...(unpack(supplierDoc?.fields).items||[]),...eq.flatMap(d=>{const e=unpack(d.fields);return [e.plans?.calibration?.external?.provider,e.plans?.maintenance?.external?.provider]}),...sm.map(d=>unpack(d.fields).provider)].filter(x=>typeof x==='string'&&x.trim()).map(x=>[x.trim().toLowerCase(),x.trim()])).values()].sort((a,b)=>a.localeCompare(b,'es'));
+ return reply(200,{rows,providers,returns:sm.filter(d=>unpack(d.fields).status==='EN_PROVEEDOR').map(brief),history:[...new Map([...own1,...own2].map(d=>[d.name,d])).values()].map(brief)});
  }
  if(action==='serviceCheckout'){
  const k=body.equipmentId;if(!safeId(k))throw Error('Equipo inválido');
