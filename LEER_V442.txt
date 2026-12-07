@@ -1,0 +1,1 @@
+V1.1.442: selector múltiple contraído, detalles fuera del selector, PDF salida/ingreso y expediente, bitácora mensual con QR. QR requiere acceso administrativo existente. PDF de consulta local, no archivo definitivo; no se modifican reglas ni variables. No se verificó en Firebase/Netlify ni navegador real. Los movimientos por lote siguen siendo transacciones individuales.
