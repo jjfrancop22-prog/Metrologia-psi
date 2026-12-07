@@ -425,3 +425,6 @@ Corrige nombres de recursos REST Firestore en transacciones QR; formularios inli
 - Mantenimiento externo sin frecuencia: por condición, sin vencimiento artificial; evidencia existente y condición posterior deben ser aceptables. Mantenimiento periódico conserva vigencia obligatoria.
 - Política compartida con disponibilidad 6.4.1 como control adicional; Inventario Maestro conserva su presentación de programa. No se ha verificado equivalencia total de todos los módulos ni datos reales.
 - Sin cambios de reglas o variables. Pruebas locales de política, dotación, rutas y trazabilidad; pendiente compilación y transacciones reales.
+
+## V1.1.439
+Bitácora mensual PG0415 V02 de movimientos de campo, general y personal. Exportación de novedades separada. Sin cambios de reglas.
