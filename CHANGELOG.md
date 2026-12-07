@@ -410,3 +410,9 @@ Configuración .env recuperada de V1.1.231. predev verifica los seis parámetros
 
 ## V1.1.434
 Acceso PIN directo por rutas operativas, separación del QR documental, mensajes de configuración y pruebas de rutas. Sin cambios de reglas.
+
+## V1.1.435
+Panel QR claro, custodia de campo, selección múltiple con transacciones individuales y devolución QR restringida al responsable original. Movimientos históricos administrativos requieren gestión administrativa. Sin cambios de reglas ni identidad. Pruebas reales y compilación pendientes.
+
+## V1.1.436
+Inventario QR separado de disponibilidad: actividades configuradas determinan visibilidad; diagnóstico metrológico y custodia bloquean salida. Selección persistente entre vistas. Sin cambios de reglas. Pruebas reales pendientes.
