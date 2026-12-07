@@ -1,0 +1,7 @@
+import {createHash} from 'node:crypto';
+export const digest=s=>createHash('sha256').update(s).digest('hex');
+export function certificate(id,m){
+ const signature=(key,action,uid)=>{const f=m[key];if(!f)return {state:'NO REGISTRADA'};let valid=false;try{const p=JSON.parse(f.serialized);valid=digest(f.serialized)===f.hash&&p.id===id&&p.action===action&&p.uid===uid&&p.uid===f.uid&&p.name===f.name&&p.at===f.at&&p.position===f.position&&Object.entries(p.data||{}).every(([k,v])=>canonical(v)===canonical(m[k]));}catch{}return {state:valid?'HUELLA Y DATOS COINCIDEN':'INCONSISTENTE',name:f.name,position:f.position,at:f.at,hash:f.hash};};
+ return {id,code:m.equipmentCode,name:m.equipmentName,status:m.status,activity:m.activity,checkoutDate:m.checkoutDate,checkoutTime:m.checkoutTime,returnDate:m.returnDate,returnTime:m.returnTime,checkoutNotes:m.checkoutNotes,returnNotes:m.returnNotes,returnCondition:m.returnCondition,components:(m.components||[]).map(c=>({name:c.name,qty:c.qty,selected:c.selected})),checkout:signature('checkoutFei','FIELD_CHECKOUT',m.createdBy),return:signature('returnFei','FIELD_RETURN',m.returnedBy)};
+}
+function canonical(v){if(v===undefined)return 'undefined';if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return '['+v.map(canonical).join(',')+']';return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canonical(v[k])).join(',')+'}';}

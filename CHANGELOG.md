@@ -428,3 +428,6 @@ Corrige nombres de recursos REST Firestore en transacciones QR; formularios inli
 
 ## V1.1.439
 Bitácora mensual PG0415 V02 de movimientos de campo, general y personal. Exportación de novedades separada. Sin cambios de reglas.
+
+## V1.1.440
+PG0415: QR por movimiento, consulta autenticada de FEI, resumen mensual y archivo PDF de solo creación desde servidor. Archivo máximo 600 KB; la huella verifica bytes, no la correspondencia semántica del PDF con Firebase. QR individual consulta estado actual. Requiere acceso institucional; no publica datos personales. QR generado con CDN existente.

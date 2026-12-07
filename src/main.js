@@ -1,3 +1,4 @@
+import {renderFieldCertificate} from './services/fieldCertificate.js';
 import {localMonth,downloadFieldLogbook} from './services/fieldLogbook.js';
 import {diagnostic as fieldDiagnostic} from './services/fieldPolicy.mjs';
 import {accessMode} from './services/qrAccess.js';
@@ -16,7 +17,9 @@ import packageInfo from '../package.json';
 const APP_VERSION = `V${packageInfo.version}`;
 const ACCESS_MODE=accessMode(location.pathname,location.search);
 const FIELD_MOBILE_MODE=ACCESS_MODE==='field';
-const QR_OPERATIONAL=FIELD_MOBILE_MODE||ACCESS_MODE==='service';
+const FIELD_CERT_QUERY=new URLSearchParams(location.search);
+const FIELD_CERT_ID=FIELD_CERT_QUERY.get('fieldCert')||FIELD_CERT_QUERY.get('fieldArchive');
+const QR_OPERATIONAL=(!FIELD_CERT_ID)&&(FIELD_MOBILE_MODE||ACCESS_MODE==='service');
 import { firebaseConfigured, firebaseInitError } from './services/firebase.js';
 import { login, logout, observeAuth, touchSession, sessionIsFresh, SESSION_IDLE_MINUTES } from './services/auth.js';
 import { observeEquipment, observeSystemStatus, heartbeat } from './services/sync.js';
@@ -8322,18 +8325,19 @@ if(bridgeMode){
 }else{
  try{observeAuth(async user=>{
   stopRealtime();currentUser=user;clearTimeout(qrExpiryTimer);
+  if(!user&&FIELD_CERT_ID&&FIELD_CERT_QUERY.get('pin')==='1'){renderIdentityPreview();return;}
   if(!user){if(sessionTimer){clearInterval(sessionTimer);sessionTimer=null}renderLogin();return}
   if(!sessionIsFresh()){
    try{await logout()}catch{}
    renderLogin('Por seguridad, ingrese nuevamente sus credenciales.');
    return;
   }
-  try{const t=await user.getIdTokenResult();if(currentUser?.uid!==user.uid)return;if(t.signInProvider==='custom'||user.uid.startsWith('sgc-qr-')){if(t.claims.psiQr!==true||!QR_OPERATIONAL){await logout();return;}renderRestrictedSession(t.claims);return;}if(QR_OPERATIONAL){await logout();return;}}catch{await logout();return;}
+  try{const t=await user.getIdTokenResult();if(currentUser?.uid!==user.uid)return;if(FIELD_CERT_ID){if(t.claims.psiQr===true&&t.claims.psiUntil<=Date.now()/1000){await logout();return;}await renderFieldCertificate(appRoot,FIELD_CERT_ID,FIELD_CERT_QUERY.has('fieldArchive'),logout);return;}if(t.signInProvider==='custom'||user.uid.startsWith('sgc-qr-')){if(t.claims.psiQr!==true||!QR_OPERATIONAL){await logout();return;}renderRestrictedSession(t.claims);return;}if(QR_OPERATIONAL){await logout();return;}}catch{await logout();return;}
   await startRealtimeSession(user);
   if(currentUser?.uid===user.uid&&!startupSyncError)startQrAutoSync();
  })}catch(err){renderLogin(`No se pudo iniciar: ${err?.message||String(err)}`)}
 }
-window.addEventListener('online',()=>{if(bridgeMode)return;networkOnline=null;if(PUBLIC_QR_MODE){startPublicQrPortal();return}if(!currentUser)renderLogin();else if(!startupSyncing&&!currentUser.uid.startsWith('sgc-qr-')){showGlobalToast('Conexión restablecida. Firebase continúa sincronizando en tiempo real.','ok');realtimeRender()}});
+window.addEventListener('online',()=>{if(bridgeMode||FIELD_CERT_ID)return;networkOnline=null;if(PUBLIC_QR_MODE){startPublicQrPortal();return}if(!currentUser)renderLogin();else if(!startupSyncing&&!currentUser.uid.startsWith('sgc-qr-')){showGlobalToast('Conexión restablecida. Firebase continúa sincronizando en tiempo real.','ok');realtimeRender()}});
 window.addEventListener('offline',()=>{networkOnline=null;/* navigator.onLine no demuestra un fallo de Firebase: no bloquear ni recrear formularios. */});
 
 // En desarrollo local cada ZIP usa el mismo origen localhost:5173.

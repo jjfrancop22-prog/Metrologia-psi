@@ -1,3 +1,4 @@
+import {certificate,digest} from './lib/field-certificate.mjs';
 import {createSign,createVerify,createHash,randomUUID} from 'node:crypto';
 import {verifyTrace} from '../../src/services/serviceTrace.js';
 import {sameKit} from './lib/field-kit.mjs';
@@ -17,25 +18,35 @@ export async function handler(event){const reply=(statusCode,data)=>({statusCode
  if(header.alg!=='RS256'||!certs[header.kid]||!createVerify('RSA-SHA256').update(h+'.'+p).verify(certs[header.kid],s,'base64url')||claims.aud!==project||claims.iss!==`https://securetoken.google.com/${project}`||claims.exp<=now||claims.iat>now)return reply(401,{error:'Sesión inválida'});
  const requested=JSON.parse(event.body||'{}').action;
  const archiveAction=['archivePdf','verifyDocument'].includes(requested);
+ const logAction=['fieldCertificate','fieldArchive','fieldArchiveRead'].includes(requested);
  const quality=claims.email_verified===true&&['jjfrancop22@hotmail.com','jfrancop22@hotmail.com'].includes(claims.email)&&claims.firebase?.sign_in_provider!=='custom'&&!String(claims.sub).startsWith('sgc-qr-');
- if(archiveAction?!quality:!(claims.psiQr===true&&/^sgc-qr-[a-f0-9]{64}$/.test(claims.sub)&&Number.isInteger(claims.psiUntil)&&claims.psiUntil>now))return reply(403,{error:'Acceso denegado'});
+ const institutional=claims.firebase?.sign_in_provider!=='custom'&&!String(claims.sub).startsWith('sgc-qr-');
+ if(archiveAction?!quality:logAction&&institutional?false:!(claims.psiQr===true&&/^sgc-qr-[a-f0-9]{64}$/.test(claims.sub)&&Number.isInteger(claims.psiUntil)&&claims.psiUntil>now))return reply(403,{error:'Acceso denegado'});
  const assertion=enc({alg:'RS256',typ:'JWT'})+'.'+enc({iss:key.client_email,scope:'https://www.googleapis.com/auth/datastore',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+300});
  const access=await json('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:assertion+'.'+createSign('RSA-SHA256').update(assertion).sign(key.private_key,'base64url')})});
  const base=`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents`,headers={Authorization:'Bearer '+access.access_token,'Content-Type':'application/json'};
  async function list(c){let rows=[],page='';do{const d=await json(`${base}/${c}?pageSize=300&pageToken=${encodeURIComponent(page)}`,{headers});rows.push(...(d.documents||[]));page=d.nextPageToken;}while(page);return rows;}
  const body=JSON.parse(event.body||'{}');
- const action=body.action; if(action && !['checkout','return','serviceCheckout','serviceReturn','serviceList','archivePdf','verifyDocument'].includes(action))return reply(400,{error:'Acción inválida'});
+ const action=body.action; if(action && !['checkout','return','serviceCheckout','serviceReturn','serviceList','archivePdf','verifyDocument','fieldCertificate','fieldArchive','fieldArchiveRead'].includes(action))return reply(400,{error:'Acción inválida'});
  if(body.equipmentId&&!action)return reply(400,{error:'Permisos previos deshabilitados'});
- const tx=action&&!['serviceList','verifyDocument'].includes(action)?(await json(base+':beginTransaction',{method:'POST',headers,body:JSON.stringify({options:{readWrite:{}}})})).transaction:null;
+ const tx=action&&!['serviceList','verifyDocument','fieldCertificate','fieldArchiveRead'].includes(action)?(await json(base+':beginTransaction',{method:'POST',headers,body:JSON.stringify({options:{readWrite:{}}})})).transaction:null;
  const post=(suffix,data)=>json(base+suffix,{method:'POST',headers,body:JSON.stringify(data)});
  const root=`projects/${project}/databases/(default)/documents/`;
  const path=(c,id)=>root+c+'/'+id;
  const fields=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,val(v)]));
  const read=async(c,id)=>{const r=await post(':batchGet',{documents:[path(c,id)],...(tx?{transaction:tx}:{})});return r[0]?.found;};
- const commit=async writes=>{if(Date.now()>=(archiveAction?claims.exp:claims.psiUntil)*1000)throw Error('Sesión vencida');return post(':commit',{transaction:tx,writes});};
+ const commit=async writes=>{if(Date.now()>=(archiveAction||logAction&&institutional?claims.exp:claims.psiUntil)*1000)throw Error('Sesión vencida');return post(':commit',{transaction:tx,writes});};
  const stamp=()=>{const n=new Date(),parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Guayaquil',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(n);return {at:n.toISOString(),date:['year','month','day'].map(k=>parts.find(x=>x.type===k).value).join('-'),time:n.toLocaleTimeString('es-EC',{timeZone:'America/Guayaquil',hour12:false})};};
  const fei=(action,id,data,at)=>{const payload={schema:'PSI-FEI-MOV-1',action,id,uid:claims.sub,name:claims.psiName,position:claims.psiPosition,at,data};const serialized=JSON.stringify(payload);return {schema:payload.schema,uid:claims.sub,name:claims.psiName,position:claims.psiPosition,at,serialized,hash:createHash('sha256').update(serialized).digest('hex')};};
  const safeId=x=>typeof x==='string'&&x.length>0&&x.length<=150&&!x.includes('/');
+ if(logAction){
+ const id=body.movementId;if(!safeId(id))return reply(400,{error:'Identificador inválido'});
+ if(action==='fieldCertificate'){const m=await read('fieldMovements',id),v=unpack(m?.fields);if(!m||(!institutional&&v.createdBy!==claims.sub&&v.returnedBy!==claims.sub))return reply(404,{error:'Movimiento no disponible para esta identidad'});return reply(200,{ok:true,certificate:certificate(id,v)});}
+ if(action==='fieldArchiveRead'){const m=await read('fieldLogbookArchives',id),v=unpack(m?.fields);if(!m||(!institutional&&v.owner!==claims.sub))return reply(404,{error:'Archivo no disponible para esta identidad'});const ok=digest(Buffer.from(v.pdf,'base64'))===v.hash;return reply(200,{ok,archive:{month:v.month,scope:v.scope,hash:v.hash,pdf:ok?v.pdf:null,issuedAt:v.issuedAt}});}
+ if(!/^[a-f0-9-]{36}$/.test(id)||!/^\d{4}-(0[1-9]|1[0-2])$/.test(body.month)||typeof body.pdf!=='string'||body.pdf.length>800000||!/^[A-Za-z0-9+/]+={0,2}$/.test(body.pdf))return reply(400,{error:'Archivo inválido o superior al límite de 600 KB'});
+ const bytes=Buffer.from(body.pdf,'base64');if(bytes.subarray(0,5).toString()!=='%PDF-')return reply(400,{error:'PDF inválido'});
+ const hash=digest(bytes);await commit([{update:{name:path('fieldLogbookArchives',id),fields:fields({owner:claims.sub,month:body.month,scope:institutional?'General':'Personal',hash,pdf:body.pdf,issuedAt:new Date().toISOString()})},currentDocument:{exists:false}}]);return reply(200,{ok:true,hash});
+ }
  if(archiveAction){
  const id=body.movementId;if(!safeId(id))return reply(400,{error:'Expediente inválido'});
  const m=await read('externalServiceMovements',id),v=unpack(m?.fields);
@@ -98,4 +109,4 @@ export async function handler(event){const reply=(statusCode,data)=>({statusCode
  const rows=[],blocked=[];for(const d of eq){const k=id(d),e=unpack(d.fields),c=cm.get(k),kit=unpack(c?.fields);if(!c||!Array.isArray(kit.activities)||!kit.activities.length)continue;const item={id:k,code:e.code,name:e.name,family:e.family||e.category||'',activities:kit.activities,components:(kit.components||[]).map(x=>({...x,selected:true}))};const fm=moves.find(d=>{const v=unpack(d.fields);return v.equipmentId===k&&fieldStates.includes(v.status)});if(fm)continue;const reason=busy.has(k)?'Servicio externo o evaluación pendiente':unpack(lm.get(k)?.fields).active?'Bloqueo activo':diagnostic(e,date,byEquipment.get(k)||[]);if(reason){blocked.push({...item,reason});continue;}rows.push(item);}
  if(action==='checkout'){const r=rows.find(x=>x.id===body.equipmentId);if(!r)return reply(409,{error:blocked.find(x=>x.id===body.equipmentId)?.reason||'Equipo ocupado o no habilitado'});if(!r.activities.includes(body.activity))return reply(409,{error:'Actividad no habilitada. Actualice el inventario.'});if(!sameKit(r.components,body.components))return reply(409,{error:'Dotación modificada. Actualice el inventario.'});const t=stamp();if(t.date!==date)throw Error('Cambio de fecha');const id=randomUUID(),data={movementCode:'SAL-'+id,activity:body.activity,equipmentId:r.id,equipmentCode:r.code,equipmentName:r.name,checkoutDate:t.date,checkoutTime:t.time,technicianName:claims.psiName,technicianRole:claims.psiPosition,technicianIdentification:'AUTH:'+claims.sub,checkoutCondition:'CONFORME',checkoutNotes:notes,components:r.components};const payload={...data,status:'EN_CAMPO',source:'CONTROL_CAMPO_QR',createdBy:claims.sub,createdByEmail:'',checkoutFei:fei('FIELD_CHECKOUT',id,data,t.at)};await commit([{update:{name:path('fieldMovements',id),fields:fields(payload)},currentDocument:{exists:false},updateTransforms:[{fieldPath:'createdAt',setToServerValue:'REQUEST_TIME'}]},{update:{name:path('equipmentMovementLocks',r.id),fields:fields({active:true,kind:'FIELD',movementId:id})}}]);displayCache.clear();return reply(200,{ok:true,id});}
  const visible=rows.map(({d,c,...r})=>r);const custody=moves.filter(d=>{const v=unpack(d.fields);return v.createdBy===claims.sub||((unpack(cm.get(v.equipmentId)?.fields).activities||[]).length>0);}).map(d=>{const v=unpack(d.fields);return {id:id(d),equipmentId:v.equipmentId,code:v.equipmentCode,name:v.equipmentName,person:v.technicianName,date:v.checkoutDate,mine:v.createdBy===claims.sub&&v.status==='EN_CAMPO'};});if(displayCache.size>=100)displayCache.clear();displayCache.set(cacheKey,{rows:visible,busy:custody,blocked,until:Date.now()+15000});return reply(200,{rows:visible,busy:custody,blocked});
- }catch(err){const code=err.remoteStatus||'INTERNAL';console.error('Movimiento QR:',code);return reply(503,{error:'No se confirmó el movimiento. Actualice el inventario antes de reintentar. Código: '+code});}}
+ }catch(err){const code=err.remoteStatus||'INTERNAL';console.error('Operación QR:',code);const docAction=/fieldCertificate|fieldArchive/.test(event.body||'');return reply(503,{error:(docAction?'No se pudo confirmar la operación documental. Código: ':'No se confirmó el movimiento. Actualice el inventario antes de reintentar. Código: ')+code});}}
