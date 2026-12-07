@@ -416,3 +416,6 @@ Panel QR claro, custodia de campo, selección múltiple con transacciones indivi
 
 ## V1.1.436
 Inventario QR separado de disponibilidad: actividades configuradas determinan visibilidad; diagnóstico metrológico y custodia bloquean salida. Selección persistente entre vistas. Sin cambios de reglas. Pruebas reales pendientes.
+
+## V1.1.437
+Corrige nombres de recursos REST Firestore en transacciones QR; formularios inline y diagnóstico de errores. Pendiente prueba real de Firebase y compilación.
