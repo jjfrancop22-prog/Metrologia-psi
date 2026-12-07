@@ -419,3 +419,9 @@ Inventario QR separado de disponibilidad: actividades configuradas determinan vi
 
 ## V1.1.437
 Corrige nombres de recursos REST Firestore en transacciones QR; formularios inline y diagnóstico de errores. Pendiente prueba real de Firebase y compilación.
+
+## V1.1.438 — ELISA SMART UNIFIED ENGINE
+- Comparación estructural de dotación independiente del orden de propiedades Firestore; actividad y dotación con diagnósticos separados.
+- Mantenimiento externo sin frecuencia: por condición, sin vencimiento artificial; evidencia existente y condición posterior deben ser aceptables. Mantenimiento periódico conserva vigencia obligatoria.
+- Política compartida con disponibilidad 6.4.1 como control adicional; Inventario Maestro conserva su presentación de programa. No se ha verificado equivalencia total de todos los módulos ni datos reales.
+- Sin cambios de reglas o variables. Pruebas locales de política, dotación, rutas y trazabilidad; pendiente compilación y transacciones reales.

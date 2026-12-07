@@ -4,3 +4,16 @@ const doc=(id,scope)=>({id,status:'VIGENTE',category:'CALIBRACION_INTERNA',scope
 const a=doc('a','CAL_METHOD:a'),b=doc('b','CAL_METHOD:b'),today='2026-12-07';assert.equal(eligible(e,today,[a,b]),true);assert.equal(eligible(e,today,[a]),false);assert.equal(eligible(e,today,[a,{...b,generatedData:{...b.generatedData,result:'NO CONFORME'}}]),false);assert.equal(eligible(e,'2027-01-01',[a,b]),false);assert.equal(eligible(e,today,[a,b,b]),false);assert.equal(eligible({...e,status:'FUERA DE SERVICIO'},today,[a,b]),false);
 const r={...doc('r','CAL_METHOD:a'),category:'RECTIFICACION_ADMINISTRATIVA',generatedData:{type:'CALIBRATION_DATE_RECTIFICATION',originalDocumentId:'a',previousDate:'2026-01-01',previousNextDate:'2027-01-01',correctedDate:'2026-01-02',correctedNextDate:'2027-01-02',approvedBy:'calidad',approvedAt:'2026-02-01',reason:'Corrección'}};assert.equal(eligible(e,today,[a,b,r]),true);assert.equal(eligible(e,today,[a,b,{...r,generatedData:{...r.generatedData,correctedNextDate:'2026-12-01'}}]),false);
 const ext={...e,plans:{calibration:{required:true,modality:'EXTERNAL',external:{points:[{id:'1'},{id:'2'}]}}}};const p=id=>({...doc(id,'EXT_POINT:'+id),category:'CALIBRACION_EXTERNA'});assert.equal(eligible(ext,today,[p('1'),p('2')]),true);assert.equal(eligible(ext,today,[p('1')]),false);console.log('10 pruebas de política correctas');
+const son={...e,plans:{maintenance:{preventiveRequired:true,preventiveModality:'AMBOS',internal:{frequencyMonths:6},external:{frequencyMonths:0}}}};
+const mi={...doc('mi',''),category:'MANTENIMIENTO_INTERNO',generatedData:{date:'2026-09-30',nextDate:'2027-03-30',result:'OPERATIVO'}};
+const me={...doc('me',''),category:'MANTENIMIENTO_EXTERNO',generatedData:{date:'2026-07-27',nextDate:'',result:'REALIZADO',maintenanceDetails:{condition:'OPERATIVO'}}};
+assert.equal(eligible(son,today,[mi,me]),true);
+assert.equal(eligible(son,today,[mi]),true);
+assert.equal(eligible(son,today,[mi,{...me,generatedData:{...me.generatedData,maintenanceDetails:{condition:'FUERA_SERVICIO'}}}]),false);
+assert.equal(eligible(son,'2027-04-01',[mi,me]),false);
+assert.equal(eligible({...son,plans:{maintenance:{...son.plans.maintenance,external:{frequencyMonths:6}}}},today,[mi,me]),false);
+import {sameKit} from '../netlify/functions/lib/field-kit.mjs';
+assert.equal(sameKit([{name:'Dosímetro',qty:1,selected:true}],[{selected:true,qty:1,name:'Dosímetro'}]),true);
+assert.equal(sameKit([{name:'Dosímetro',qty:1,selected:true}],[{selected:true,qty:2,name:'Dosímetro'}]),false);
+assert.equal(sameKit([{name:'Dosímetro',qty:1,selected:true}],[]),false);
+console.log('8 pruebas adicionales de mantenimiento y dotación correctas');
