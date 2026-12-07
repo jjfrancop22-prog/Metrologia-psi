@@ -1,3 +1,4 @@
+import {accessMode} from './services/qrAccess.js';
 import {verifyTrace} from './services/serviceTrace.js';
 import {verifyNote,exportNotes} from './services/qrEvidencePdf.js';
 import {recordQrNote,listQrNotes,fingerprint} from './services/qrLogbook.js';
@@ -11,7 +12,9 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import packageInfo from '../package.json';
 
 const APP_VERSION = `V${packageInfo.version}`;
-const FIELD_MOBILE_MODE = location.pathname.replace(/\/+$/,'')==='/campo' || new URLSearchParams(location.search).get('campo')==='1';
+const ACCESS_MODE=accessMode(location.pathname,location.search);
+const FIELD_MOBILE_MODE=ACCESS_MODE==='field';
+const QR_OPERATIONAL=FIELD_MOBILE_MODE||ACCESS_MODE==='service';
 import { firebaseConfigured, firebaseInitError } from './services/firebase.js';
 import { login, logout, observeAuth, touchSession, sessionIsFresh, SESSION_IDLE_MINUTES } from './services/auth.js';
 import { observeEquipment, observeSystemStatus, heartbeat } from './services/sync.js';
@@ -55,11 +58,11 @@ const dateTxt=v=>{if(!v)return'—'; const d=new Date(v+'T12:00:00'); return Num
 function showGlobalToast(message,kind='ok'){document.querySelector('#globalToast')?.remove();const el=document.createElement('div');el.id='globalToast';el.className=`global-toast ${kind}`;el.innerHTML=message;document.body.appendChild(el);setTimeout(()=>el.classList.add('show'),20);setTimeout(()=>{el.classList.remove('show');setTimeout(()=>el.remove(),250)},6500);}
 const includesMod=(mod,kind)=>mod===kind||mod==='AMBAS';
 
-function renderIdentityPreview(){
- appRoot.innerHTML=`<section class="login psi-login"><form class="login-card psi-login-card" id="identityPreview"><img class="psi-card-logo" src="/psi-logo.jpeg" alt="PSI"><div class="psi-login-eyebrow">ELISA SMART IDENTITY · SESIÓN RESTRINGIDA</div><h2>Identidad institucional</h2><p>Acceso institucional con el PIN del SGC. Acceso operativo restringido para salidas e ingresos de campo.</p><div class="field"><label for="identity">Cédula</label><input class="control" id="identity" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></div><div class="field"><label for="pin">PIN SGC</label><input class="control" id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></div><button class="btn btn-primary" type="submit">Ingresar</button><p role="status" id="identityResult"></p><button type="button" class="btn btn-secondary" id="identityBack">Volver al acceso habitual</button></form></section>`;
+function renderIdentityPreview(message=''){
+ appRoot.innerHTML=`<section class="login psi-login qr-direct-login"><form class="login-card psi-login-card" id="identityPreview"><img class="psi-card-logo" src="/psi-logo.jpeg" alt="PSI"><div class="psi-login-eyebrow">ELISA SMART IDENTITY · SESIÓN RESTRINGIDA</div><span class="psi-version">${APP_VERSION}</span><h2>${FIELD_MOBILE_MODE?'Equipos de campo':'Servicios externos'}</h2><p>Salida e ingreso · Utilice su cédula y PIN institucional del SGC.</p>${message?`<div class="error">${esc(message)}</div>`:''}${firebaseInitError?`<div class="error">${esc(firebaseInitError)}</div>`:''}<div class="field"><label for="identity">Cédula</label><input class="control" id="identity" autocomplete="username" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" required></div><div class="field"><label for="pin">PIN SGC</label><input class="control" id="pin" autocomplete="current-password" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required></div><button class="btn btn-primary" type="submit">Validar identidad e ingresar</button><p role="status" aria-live="polite" id="identityResult"></p></form></section>`;
  const form=document.querySelector('#identityPreview'), result=document.querySelector('#identityResult');
- document.querySelector('#identityBack').onclick=()=>renderLogin();
- form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;result.textContent='Validando…';try{const r=await fetch('/.netlify/functions/identity-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identity:form.querySelector('#identity').value,pin:form.querySelector('#pin').value})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'Validación no disponible');if(!d.token)throw Error('Sesión no disponible');touchSession();await signInWithCustomToken(auth,d.token);}catch(err){result.textContent=err.message;}finally{form.querySelector('#pin').value='';btn.disabled=false;}};
+
+ form.onsubmit=async e=>{e.preventDefault();const btn=form.querySelector('[type=submit]');btn.disabled=true;result.textContent='Validando…';try{const r=await fetch('/.netlify/functions/identity-preview',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({identity:form.querySelector('#identity').value,pin:form.querySelector('#pin').value})});const d=await r.json().catch(()=>({error:'La función de identidad no está disponible. Compruebe el despliegue Netlify.'}));if(!r.ok||!d.ok)throw Error(d.error||'Validación no disponible');if(!d.token)throw Error('Sesión no disponible');touchSession();await signInWithCustomToken(auth,d.token);}catch(err){result.textContent=err.message;}finally{form.querySelector('#pin').value='';btn.disabled=false;}};
 }
 let qrExpiryTimer;
 function renderRestrictedSession(claims){
@@ -108,6 +111,7 @@ async function renderQrCheckout(claims){
 }
 async function qrAvailability(body){const r=await fetch('/.netlify/functions/field-availability',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await currentUser.getIdToken()},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Disponibilidad no comprobada');return d;}
 function renderLogin(message=''){
+ if(QR_OPERATIONAL)return renderIdentityPreview(message);
  const initMsg=firebaseInitError?`<div class="error"><strong>Error Firebase:</strong> ${esc(firebaseInitError)}</div>`:'';
  appRoot.innerHTML=`<section class="login psi-login ${FIELD_MOBILE_MODE?'field-mobile-login':''}">
  <div class="psi-login-layout">
@@ -124,7 +128,7 @@ function renderLogin(message=''){
  <button class="btn btn-primary psi-login-submit" id="loginBtn" type="submit">Iniciar sesión →</button><div id="loginProgress" class="note" role="status" aria-live="polite" style="margin-top:12px;display:none"></div>
  <div class="psi-security"><span>◈</span><div><strong>Acceso protegido y sincronizado</strong><small>Autenticación Firebase · Sesión de ${SESSION_IDLE_MINUTES} minutos de inactividad · Datos protegidos por permisos.</small></div></div>
  <div class="psi-login-foot">© ${new Date().getFullYear()} PSI · ERP Metrológico NextGen<br>Desarrollado por Jipson Franco</div></form></div></div></section>`;
- if(FIELD_MOBILE_MODE||location.pathname.replace(/\/+$/,'')==='/servicios-externos'){const b=document.createElement('button');b.type='button';b.className='btn btn-secondary';b.textContent='Cédula y PIN SGC';b.onclick=renderIdentityPreview;document.querySelector('#loginForm').append(b);}
+
  const form=document.querySelector('#loginForm');const btn=document.querySelector('#loginBtn');const progress=document.querySelector('#loginProgress');let busy=false;
  document.querySelector('#togglePassword').addEventListener('click',e=>{const input=document.querySelector('#password');const visible=input.type==='password';input.type=visible?'text':'password';e.currentTarget.textContent=visible?'Ocultar':'Mostrar';e.currentTarget.setAttribute('aria-label',visible?'Ocultar contraseña':'Mostrar contraseña');});
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;btn.disabled=true;btn.textContent='⏳ Autenticando…';progress.style.display='block';const started=performance.now();const timer=setInterval(()=>{if(!progress.isConnected){clearInterval(timer);return;}const seconds=((performance.now()-started)/1000).toFixed(1);progress.textContent=`⏳ Consultando Firebase · ${seconds} s transcurridos. ${Number(seconds)>=8?'La respuesta está tardando; mantenga esta ventana abierta.':''}`},200);progress.textContent='⏳ Verificando credenciales con Firebase · 0.0 s';
@@ -8319,7 +8323,7 @@ if(bridgeMode){
    renderLogin('Por seguridad, ingrese nuevamente sus credenciales.');
    return;
   }
-  try{const t=await user.getIdTokenResult();if(currentUser?.uid!==user.uid)return;if(t.signInProvider==='custom'||user.uid.startsWith('sgc-qr-')){if(t.claims.psiQr!==true){await logout();return;}renderRestrictedSession(t.claims);return;}}catch{await logout();return;}
+  try{const t=await user.getIdTokenResult();if(currentUser?.uid!==user.uid)return;if(t.signInProvider==='custom'||user.uid.startsWith('sgc-qr-')){if(t.claims.psiQr!==true||!QR_OPERATIONAL){await logout();return;}renderRestrictedSession(t.claims);return;}if(QR_OPERATIONAL){await logout();return;}}catch{await logout();return;}
   await startRealtimeSession(user);
   if(currentUser?.uid===user.uid&&!startupSyncError)startQrAutoSync();
  })}catch(err){renderLogin(`No se pudo iniciar: ${err?.message||String(err)}`)}

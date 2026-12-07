@@ -407,3 +407,6 @@ Local: npm install; npx netlify dev. Para acceso habitual: npm run dev. Probar Q
 ## REPARACION_FIREBASE_V1.1.232.md
 
 Configuración .env recuperada de V1.1.231. predev verifica los seis parámetros y el proyecto antes de iniciar. No publicar .env en GitHub. Para Netlify configurar variables en su panel de entorno.
+
+## V1.1.434
+Acceso PIN directo por rutas operativas, separación del QR documental, mensajes de configuración y pruebas de rutas. Sin cambios de reglas.

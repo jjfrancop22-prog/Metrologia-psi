@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {accessMode} from '../src/services/qrAccess.js';
+for(const [p,q,m] of [['/campo','','field'],['/campo/','','field'],['/','?campo=1','field'],['/servicios-externos','','service'],['/servicios-externos/','','service'],['/servicios-externos','?pg0415=abc','document'],['/','?status=1&equipment=EI-1','other'],['/','?sgcConnect=1','other'],['/','','admin']])assert.equal(accessMode(p,q),m);console.log('9 rutas correctas');
