@@ -1,3 +1,4 @@
+import {sgcPage} from './services/sgcRoutes.mjs';
 import {downloadServiceLogbook} from './services/serviceLogbook.js';
 import {renderFieldCertificate} from './services/fieldCertificate.js';
 import {localMonth,downloadFieldLogbook} from './services/fieldLogbook.js';
@@ -45,7 +46,7 @@ let equipment=[]; let dossier=[]; let programPlans=[]; let maintenanceTemplates=
 const QUALITY_COORDINATOR_EMAIL='jjfrancop22@hotmail.com';
 const isQualityCoordinator=()=>String(currentUser?.email||'').trim().toLowerCase()===QUALITY_COORDINATOR_EMAIL;
 
-let currentUser=null; let currentPage=location.pathname.replace(/\/+$/,'')==='/servicios-externos'?'externalService':'inventory'; let editingId=null;
+let currentUser=null; let currentPage=location.pathname.replace(/\/+$/,'')==='/servicios-externos'?'externalService':(ACCESS_MODE==='admin'?sgcPage(location.search):null)||'inventory'; let editingId=null;
 let networkOnline=null; let startupSyncing=false; let startupSyncError=''; let sessionTimer=null; let sessionActivityBound=false;
 let assistantChat=[];
 let catalogs={};
@@ -8310,16 +8311,18 @@ const bridgeNonce=bridgeParams.get('nonce')||'';
 const bridgeAllowed=(import.meta.env.VITE_SGC_ALLOWED_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
 if(import.meta.env.DEV)bridgeAllowed.push('http://localhost:8888','http://localhost:5173');
 function renderSgcBridge(){
- appRoot.innerHTML='<div style="max-width:620px;margin:48px auto;padding:24px;background:#e8f4f8;border-radius:12px;color:#21465b"><h2>ELISA SMART CONNECT</h2><p>Consulta de disponibilidad PG0401-04 desde SGC. Solo se enviará el resumen de inventario, sin archivos ni credenciales.</p><button class="btn btn-primary" id="bridgeApprove">Autorizar consulta de solo lectura</button><p id="bridgeStatus" role="status"></p></div>';
+ appRoot.innerHTML='<div style="max-width:620px;margin:48px auto;padding:24px;background:#e8f4f8;border-radius:12px;color:#21465b"><h2>ELISA SMART CONNECT</h2><p>Consulta de disponibilidad PG0401-04 desde SGC. Se enviará el inventario y, cuando se solicite, indicadores operacionales agregados, sin archivos ni credenciales.</p><button class="btn btn-primary" id="bridgeApprove">Autorizar consulta de solo lectura</button><p id="bridgeStatus" role="status"></p></div>';
  document.getElementById('bridgeApprove').onclick=async()=>{
  const button=document.getElementById('bridgeApprove'),status=document.getElementById('bridgeStatus');button.disabled=true;status.textContent='Consultando fuentes vigentes…';
  try{const uid=auth.currentUser?.uid;if(!uid||!sessionIsFresh()||!window.opener)throw Error('Sesión no disponible');
  const read=async(name,sort)=>{const snap=await getDocsFromServer(query(collection(db,name),orderBy(sort,sort==='code'?'asc':'desc')));return snap.docs.map(d=>({...d.data(),id:d.id}));};
- const fresh=await Promise.all([read('equipment','code'),read('equipmentDocuments','createdAt'),read('metrologyProgram','updatedAt'),read('fieldMovements','createdAt')]);
+ const care=bridgeParams.get('care')==='1';
+ const active=async(name,states)=>{const snap=await getDocsFromServer(query(collection(db,name),where('status','in',states)));return snap.docs.map(d=>({...d.data(),id:d.id}));};
+ const fresh=await Promise.all([read('equipment','code'),read('equipmentDocuments','createdAt'),read('metrologyProgram','updatedAt'),active('fieldMovements',['EN_CAMPO','RETORNO_PENDIENTE']),care?active('externalServiceMovements',['EN_PROVEEDOR','PENDIENTE_EVALUACION','BLOQUEADO']):Promise.resolve([])]);
  if(auth.currentUser?.uid!==uid||!sessionIsFresh())throw Error('Sesión finalizada');
- const old=[equipment,dossier,programPlans,fieldMovements];let rows;
- try{[equipment,dossier,programPlans,fieldMovements]=fresh;rows=avRows().map(r=>{const e=r.e,t=e.technical||{};return {id:e.id,code:e.code||'',name:e.name||'',category:category(e),area:e.location||'',brand:t.brand||'',model:t.model||'',serial:t.serialNumber||'',range:(e.metrologicalCharacteristics||[]).map(x=>[x.magnitude,x.workingRange,x.unit].filter(Boolean).join(' ')).join('; '),state:r.state,reason:r.reason,issues:r.issues,restriction:e.useRestrictions||'',operationalStatus:e.status||''};});}finally{[equipment,dossier,programPlans,fieldMovements]=old;}
- window.opener.postMessage({type:'PSI_METROLOGY_AVAILABILITY_V1',nonce:bridgeNonce,rows,readAt:new Date().toISOString()},bridgeOrigin);status.textContent='Consulta enviada. Puede cerrar esta ventana.';
+ const old=[equipment,dossier,programPlans,fieldMovements];let rows,operational;
+ try{[equipment,dossier,programPlans,fieldMovements]=fresh; if(care){const count=(a,status)=>new Set(a.filter(x=>status.includes(x.status)).map(x=>x.equipmentId).filter(Boolean)).size; const m=buildProgramItems().filter(x=>x.type==='MAINTENANCE'); operational={field:count(fieldMovements,['EN_CAMPO']),returns:count(fieldMovements,['EN_CAMPO','RETORNO_PENDIENTE']),verification:count(fieldMovements,['RETORNO_PENDIENTE']),external:count(fresh[4],['EN_PROVEEDOR']),evaluation:count(fresh[4],['PENDIENTE_EVALUACION']),blocked:count(fresh[4],['BLOQUEADO']),maintenance:m.filter(x=>x.status==='VENCIDA').length,maintenanceToday:m.filter(x=>x.status==='HOY').length};}rows=avRows().map(r=>{const e=r.e,t=e.technical||{};return {id:e.id,code:e.code||'',name:e.name||'',category:category(e),area:e.location||'',brand:t.brand||'',model:t.model||'',serial:t.serialNumber||'',range:(e.metrologicalCharacteristics||[]).map(x=>[x.magnitude,x.workingRange,x.unit].filter(Boolean).join(' ')).join('; '),state:r.state,reason:r.reason,issues:r.issues,restriction:e.useRestrictions||'',operationalStatus:e.status||''};});}finally{[equipment,dossier,programPlans,fieldMovements]=old;}
+ window.opener.postMessage({type:'PSI_METROLOGY_AVAILABILITY_V1',nonce:bridgeNonce,rows,operational,readAt:new Date().toISOString()},bridgeOrigin);status.textContent='Consulta enviada. Puede cerrar esta ventana.';
  }catch(err){status.textContent='No se pudo consultar: '+(err.message||'Error');button.disabled=false;}
  };
 }
