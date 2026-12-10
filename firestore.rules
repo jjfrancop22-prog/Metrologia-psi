@@ -42,6 +42,17 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /technicalModelProfiles/{id} {
+      allow get: if signedIn();
+      allow list, delete: if false;
+      allow create, update: if isQualityCoordinator() && request.resource.data.updatedBy == request.auth.token.email && request.resource.data.updatedAt == request.time;
+      match /revisions/{rev} {
+        allow get: if signedIn();
+        allow list, update, delete: if false;
+        allow create: if isQualityCoordinator() && request.resource.data.updatedBy == request.auth.token.email && request.resource.data.updatedAt == request.time;
+      }
+    }
+
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid;
@@ -64,6 +75,66 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /publicMasterPdf/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isQualityCoordinator() && validPublicMasterPdf(id, request.resource.data);
+      allow delete: if false;
+    }
+    function validPublicMasterPdf(id,p) {
+      let d = get(/databases/$(database)/documents/equipmentDocuments/$(id)).data;
+      return p.keys().hasOnly(['documentId','equipmentId','revision','sha256','fileName','fileType','storageMode'])
+        && p.documentId == id && d.category == 'FICHA_MAESTRA' && docIsSigned(d)
+        && d.storageMode == 'FIRESTORE_CHUNKS' && p.storageMode == d.storageMode
+        && p.fileType == 'application/pdf' && p.equipmentId == d.equipmentId
+        && p.revision == d.revision && p.sha256 == d.signature.sha256;
+    }
+    match /publicMasterPdfCurrent/{equipmentId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isQualityCoordinator()
+        && request.resource.data.keys().hasOnly(['documentId'])
+        && get(/databases/$(database)/documents/equipment/$(equipmentId)).data.documentStatus.latestSignedDocumentId == request.resource.data.documentId
+        && getAfter(/databases/$(database)/documents/publicMasterPdf/$(request.resource.data.documentId)).data.equipmentId == equipmentId;
+      allow delete: if false;
+    }
+    match /publicMasterVerification/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isQualityCoordinator() && id.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['documentId','equipmentId','equipmentCode','equipmentName','revision','documentCode','signedBy','signedAt','sha256','snapshotHash'])
+        && validMasterPublication(id, request.resource.data);
+      allow update: if isQualityCoordinator() && request.resource.data == resource.data;
+      allow delete: if false;
+    }
+    function validMasterPublication(id, p) {
+      let d = get(/databases/$(database)/documents/equipmentDocuments/$(p.documentId)).data;
+      return d.category == 'FICHA_MAESTRA' && docIsSigned(d) && d.verificationId == id
+        && p.equipmentId == d.equipmentId && p.equipmentCode == d.equipmentCode && p.equipmentName == d.equipmentName
+        && p.revision == d.revision && p.documentCode == d.signature.documentCode && p.signedBy == d.signature.signedBy
+        && p.signedAt == d.signature.signedAt && p.sha256 == d.signature.sha256 && p.snapshotHash == d.equipmentSnapshotHash;
+    }
+    match /publicMasterCurrent/{equipmentId} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isQualityCoordinator()
+        && request.resource.data.keys().hasOnly(['verificationId','documentId'])
+        && get(/databases/$(database)/documents/equipment/$(equipmentId)).data.documentStatus.latestSignedDocumentId == request.resource.data.documentId
+        && getAfter(/databases/$(database)/documents/publicMasterVerification/$(request.resource.data.verificationId)).data.equipmentId == equipmentId
+        && getAfter(/databases/$(database)/documents/publicMasterVerification/$(request.resource.data.verificationId)).data.documentId == request.resource.data.documentId;
+      allow delete: if false;
+    }
+
+    match /publicCalibrationVerification/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isQualityCoordinator() && id.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['documentId','sourceDocumentId','equipmentCode','documentCode','revision','issueDate','signedBy','signedAt','sha256'])
+        && request.resource.data.sha256.matches('^[a-f0-9]{64}$')
+        && getAfter(/databases/$(database)/documents/equipmentDocuments/$(request.resource.data.documentId)).data.signature.sha256 == request.resource.data.sha256
+        && getAfter(/databases/$(database)/documents/equipmentDocuments/$(request.resource.data.documentId)).data.elisaOfficial == true;
+      allow update, delete: if false;
+    }
     match /equipment/{equipmentId} {
       allow read, create, update: if signedIn();
       allow delete: if false;
@@ -90,7 +161,8 @@ service cloud.firestore {
     }
 
     match /equipmentDocumentChunks/{chunkId} {
-      allow read, create: if signedIn();
+      allow read: if signedIn() || exists(/databases/$(database)/documents/publicMasterPdf/$(resource.data.documentId));
+      allow create: if signedIn();
       allow update: if false;
       // Reemplazo del binario solo mientras el padre aún NO esté firmado.
       allow delete: if signedIn()

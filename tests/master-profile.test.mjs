@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {initialStatus,suggestedType,normalizeMasterProfile} from '../src/services/masterProfile.mjs';
+import {equipmentDocumentSnapshot} from '../src/services/documentFingerprint.js';
+assert.equal(initialStatus('NUEVO'),'FUERA DE SERVICIO');
+assert.equal(initialStatus('FUERA_SERVICIO'),'FUERA DE SERVICIO');
+assert.equal(initialStatus('EXISTENTE'),'ACTIVO');
+assert.equal(initialStatus(''),'');
+assert.equal(suggestedType('MV-12'),'VOLUMETRICO');
+assert.equal(suggestedType('PF/16'),'PATRON');
+assert.equal(suggestedType('EI-188'),'');
+assert.deepEqual(normalizeMasterProfile({type:'MEDICION',family:' pH-metro '}),{type:'MEDICION',family:'pH-metro'});
+assert.deepEqual(equipmentDocumentSnapshot({}),equipmentDocumentSnapshot({masterProfile:{type:'',family:''}}));
+assert.equal(equipmentDocumentSnapshot({masterProfile:{type:'MEDICION',family:'pH'}}).masterProfile.family,'pH');
+console.log('10 comprobaciones master profile OK');

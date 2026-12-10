@@ -1,0 +1,4 @@
+V1.1.448 — ELISA SMART DASHBOARD & SYNC
+Panel compacto, filtros locales por estado y familia, resumen de QR desplegable.
+El reintento manual conserva las suscripciones y procesa pendientes; los errores de publicación usan espera progresiva hasta 15 minutos. Se conserva la comparación de contenido en transacción existente, que evita escrituras idénticas pero sí realiza lecturas. La sincronización inicial conserva cuatro fuentes en tiempo real y una transacción por equipo. No se garantiza consumo cero. Sin cambios de reglas ni migraciones.
+Validación: node --check src/main.js; seis suites existentes pasan; prueba thermohygrometer falla también en V447 (6 != 3). Compilación y navegador/Firebase pendientes.

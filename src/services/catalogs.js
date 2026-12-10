@@ -14,6 +14,7 @@ const DEFAULTS={
   metrologyUncertainties:['0,2 °C','0,05 g','0,02 pH'],
   metrologyPoints:['2, 5 y 8 °C','0, 50 y 100','4, 7 y 10 pH'],
   metrologyCriteria:['Cumple EMP','Dentro de tolerancia','Conforme según certificado vigente'],
+  equipmentFamilies:[],
   manufacturers:[],
   brands:[],
   suppliers:[],

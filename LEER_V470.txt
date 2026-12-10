@@ -1,0 +1,4 @@
+V1.1.470 — primera etapa PG0416 V04
+Nuevas ejecuciones: versión documental 04; edición de informes anteriores conserva versión registrada. Configurador: código y versión fijos, sugerencias de familia, edición de datos guardados. PDF: no atribuye la firma P12 del aprobador al técnico. No se modifica el flujo P12 ni las reglas.
+FEI individual, QR de mantenimiento y flujo de aprobación diferida pendientes: identity-preview emite una sesión QR, no una firma documental verificable. No utilizarla como prueba de firma sin un servicio autorizado que vincule identidad, rol y contenido.
+Prueba realizada: node --check src/main.js. Compilación y prueba real pendientes.

@@ -1,0 +1,4 @@
+export const normalizeModel = value => String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+export function profileKey(brand,model){const b=normalizeModel(brand),m=normalizeModel(model);return b&&m?`${b}_${m}`:'';}
+export const sharedFields={manufacturer:'tManufacturer',powerSupply:'tPower',operatingTemperature:'tTemp',operatingHumidity:'tHum',methodPrinciple:'tMethod'};
+export function profileFromEquipment(e){const t=e.technical||{};return {family:e.masterProfile?.family||'',brand:t.brand||'',model:t.model||'',technical:Object.fromEntries(Object.keys(sharedFields).map(k=>[k,String(t[k]||'')])),rows:(t.customFields||[]).filter(r=>r.category==='CARACTERÍSTICAS TÉCNICAS'||r.category==='NORMATIVA / REFERENCIA'||r.category==='CONDICIONES DE INSTALACIÓN Y OPERACIÓN').filter(r=>r.name&&r.value).map(({category,name,value,unit})=>({category,name,value,unit:unit||''})),sourceCode:e.code||''};}

@@ -1,3 +1,5 @@
+import {normalizeMasterProfile,initialStatus} from './masterProfile.mjs';
+import {pendingRelease} from './releasePolicy.mjs';
 import {
   addDoc, collection, doc, getDoc, getDocFromServer, serverTimestamp, updateDoc, runTransaction
 } from 'firebase/firestore';
@@ -13,6 +15,7 @@ export function normalizeEquipment(payload){
   return {
     code: clean(payload.code)?.toUpperCase(),
     name: clean(payload.name),
+    ...(payload.masterProfile ? {masterProfile:normalizeMasterProfile(payload.masterProfile)} : {}),
     status: payload.status || 'ACTIVO',
     location: clean(payload.location),
     responsible: clean(payload.responsible),
@@ -48,6 +51,7 @@ export function normalizeEquipment(payload){
     },
 
     metrologicalControlRequired: payload.metrologicalControlRequired !== false,
+    ...(payload.metrologyApplicability ? {metrologyApplicability:payload.metrologyApplicability,metrologyApplicabilityReason:clean(payload.metrologyApplicabilityReason)} : {}),
     qrUrl: clean(payload.qrUrl),
     identificationLabel: {
       qrGenerated: payload.identificationLabel?.qrGenerated === true || !!clean(payload.qrUrl),
@@ -101,6 +105,10 @@ export function normalizeEquipment(payload){
       },
       verification: {
         required: !!payload.plans?.verification?.required,
+        applicability: clean(payload.plans?.verification?.applicability),
+        applicabilityReason: clean(payload.plans?.verification?.applicabilityReason),
+        referenceDescription: clean(payload.plans?.verification?.referenceDescription),
+        referenceEquipmentId: clean(payload.plans?.verification?.referenceEquipmentId),
         modality: payload.plans?.verification?.modality || 'INTERNA',
         strategy: clean(payload.plans?.verification?.strategy),
         pointsCount: Number(payload.plans?.verification?.pointsCount) || 0,
@@ -179,10 +187,15 @@ export function normalizeEquipment(payload){
 export async function createEquipment(payload, user){
   if(!user?.uid) throw new Error('La sesión de Firebase no está disponible. Vuelva a iniciar sesión.');
   const data = normalizeEquipment(payload);
-  const ref = await addDoc(collection(db,'equipment'), {
-    ...data,
-    createdAt: serverTimestamp(), createdBy: user.uid,
-    updatedAt: serverTimestamp(), updatedBy: user.uid
+  const ref=doc(collection(db,'equipment'));
+  const condition=payload.incorporationCondition||'EXISTENTE';
+  const fresh=condition==='NUEVO';
+  if(!initialStatus(condition))throw Error('Condición de incorporación inválida.');
+  data.status=initialStatus(condition);
+  if(fresh)data.technical.commissioningDate='';
+  await runTransaction(db,async tx=>{
+    tx.set(ref,{...data,incorporationCondition:condition,...(fresh?{releasePending:true}:{}),createdAt:serverTimestamp(),createdBy:user.uid,updatedAt:serverTimestamp(),updatedBy:user.uid});
+    if(fresh)tx.set(doc(db,'operationsHistory','release-initial-'+ref.id),{...pendingRelease(data,ref.id,'Puesta inicial',user,new Date().toISOString().slice(0,10),'PUESTA_MARCHA'),createdAt:serverTimestamp()});
   });
   const savedSnap = await getDocFromServer(ref);
   if(!savedSnap.exists()) throw new Error('Firebase no confirmó la creación del equipo.');
@@ -199,6 +212,7 @@ function changedSections(before={}, after={}){
   const sections=[];
   const same=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
   if(!same({code:a.code,name:a.name,status:a.status,location:a.location,responsible:a.responsible,criticality:a.criticality,impactsResults:a.impactsResults,intendedUse:a.intendedUse,useRestrictions:a.useRestrictions},{code:b.code,name:b.name,status:b.status,location:b.location,responsible:b.responsible,criticality:b.criticality,impactsResults:b.impactsResults,intendedUse:b.intendedUse,useRestrictions:b.useRestrictions})) sections.push('Identificación');
+  if(!same(a.masterProfile,b.masterProfile)) sections.push('Clasificación técnica');
   if(!same(a.technical,b.technical)) sections.push('Técnica');
   if(!same(a.metrologicalCharacteristics,b.metrologicalCharacteristics)||a.metrologicalControlRequired!==b.metrologicalControlRequired) sections.push('Metrología');
   if(!same(a.correctionControl,b.correctionControl)) sections.push('Correcciones / valores de referencia 6.4.11');
@@ -233,6 +247,7 @@ export async function updateEquipment(id, payload, user){
       currentControl: payload.currentControl || before?.currentControl
     });
 
+    if(before.releasePending && data.status==='ACTIVO') throw Error('PG0413 pendiente: no se permite activar el equipo desde la ficha.');
     const beforeHash = await hashEquipmentSnapshot(before||{});
     const afterHash = await hashEquipmentSnapshot(data);
     const sections = changedSections(before,data);
@@ -303,6 +318,12 @@ export async function changeEquipmentStatus(id, status, reason, user){
   const snap = await getDoc(ref);
   if(!snap.exists()) throw new Error('Equipo no encontrado.');
   const before=snap.data();
+  if(before.releasePending && status==='ACTIVO')throw Error('PG0413 pendiente: requiere evaluación técnica.');
+  if(before.status==='BAJA' && status==='ACTIVO')throw Error('Una baja definitiva requiere revisión administrativa y técnica.');
+  if(before.status==='FUERA DE SERVICIO' && status==='ACTIVO'){
+    await runTransaction(db,async tx=>{const fresh=await tx.get(ref);if(!fresh.exists()||fresh.data().status!=='FUERA DE SERVICIO'||fresh.data().releasePending)throw Error('El estado cambió; vuelva a consultar el equipo.');const event=doc(collection(db,'operationsHistory'));tx.set(event,{...pendingRelease(before,id,'Reincorporación: '+clean(reason),user,new Date().toISOString().slice(0,10)),createdAt:serverTimestamp()});tx.update(ref,{releasePending:true,statusReason:clean(reason),updatedAt:serverTimestamp(),updatedBy:user.uid});});
+    await writeAudit({actorUid:user.uid,action:'RELEASE_REQUEST',module:'INVENTARIO_MAESTRO',entityId:id,before:{status:before.status},after:{status:before.status,releasePending:true}});return;
+  }
   await updateDoc(ref,{status,statusReason:clean(reason),updatedAt:serverTimestamp(),updatedBy:user.uid});
   await publishPublicEquipmentStatus(id,{...before,status,statusReason:clean(reason)});
   await writeAudit({actorUid:user.uid,action:'STATUS_CHANGE',module:'INVENTARIO_MAESTRO',entityId:id,before:{status:before.status,statusReason:before.statusReason||''},after:{status,statusReason:clean(reason)}});

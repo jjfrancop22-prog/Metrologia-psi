@@ -1,0 +1,9 @@
+ELISA SMART VERIFY · V1.1.459
+1. npm install; npm run dev (con configuración Firebase habitual).
+2. Publicar reglas: firebase deploy --only firestore:rules --project ID_REAL_DEL_PROYECTO
+3. Publicar en Netlify antes de probar el QR con teléfono. QR usa el origen institucional existente metrologia-psi.netlify.app.
+4. Firmar nueva revisión de ficha con P12. Escanear QR documental. Comprobar PDF original y una copia alterada. Probar descarga con sesión autorizada.
+5. Si falla publicación, abrir ficha > Publicar / verificar QR documental. No volver a firmar solo para reintentar publicación.
+6. QR anteriores JSON permanecen intactos. No modificar PDF firmado. Nueva revisión para obtener QR web.
+7. Dos lecturas por consulta pública; dos escrituras por publicación, más lecturas de reglas. Sin listeners nuevos. PDF original privado, descarga autorizada. No valida cadena de confianza, revocación ni identidad criptográfica del certificado: utilizar validador P12/PDF externo.
+8. Pruebas locales: sintaxis JS y 7 pruebas existentes correctas. Prueba termohigrómetro falla; compilación completa y reglas en emulador no verificadas por falta de dependencias/configuración.

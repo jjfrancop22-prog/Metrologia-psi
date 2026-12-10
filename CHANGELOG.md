@@ -1,3 +1,7 @@
+## V1.1.484 — ELISA SMART WORKFLOW
+- Seguimiento por etapa, historial desplegable y guardado con salida o continuidad.
+- Sin cambios de reglas ni liberación automática.
+
 # Historial técnico consolidado — V1.1.433
 
 ## CAMBIOS_V1.1.359.md
@@ -431,3 +435,90 @@ Bitácora mensual PG0415 V02 de movimientos de campo, general y personal. Export
 
 ## V1.1.440
 PG0415: QR por movimiento, consulta autenticada de FEI, resumen mensual y archivo PDF de solo creación desde servidor. Archivo máximo 600 KB; la huella verifica bytes, no la correspondencia semántica del PDF con Firebase. QR individual consulta estado actual. Requiere acceso institucional; no publica datos personales. QR generado con CDN existente.
+
+## V1.1.448
+- Inventario compacto ELISA, filtros locales y reintento QR diferencial con espera progresiva.
+
+## V1.1.449
+Selector de 11 familias de referencia SGC 6.4.3 (V1.2.375), catálogo extensible, sugerencia por nombre, estructura técnica automática sin valores transferidos, información complementaria plegable. No modifica reglas ni expedientes históricos. El catálogo agrega una suscripción documental a la arquitectura existente. Pendiente aprobación del catálogo y pruebas integrales.
+
+## V1.1.450
+Catálogo fijo de 18 familias, sin alta libre ni duplicación por catálogo histórico. Clasificación sugerida local; valores históricos conservados hasta revisión. Sin cambios de reglas.
+
+## V1.1.451 — ELISA SMART METROLOGY (etapa inicial)
+- Aplicabilidad explícita, sugerencias locales por familia, tarjetas de magnitudes y justificación.
+- Corrección aditiva solo con dos valores válidos; confirmación antes de reemplazar puntos.
+- Se conservan campos de intercambio existentes. Integración externa y aprobación/historial específico de correcciones pendientes de validación.
+
+## V1.1.452 — ELISA Metrology Pro
+- Resumen compacto, detalles expandibles, sugerencias de unidades y magnitudes al confirmar control. Conserva esquema de intercambio.
+
+## V1.1.453
+Planificador compacto, perfiles existentes protegidos, recuperación explícita de puntos numéricos sin valores inventados.
+
+## V1.1.456 — ELISA SMART MASTER INTEGRITY
+- Revisión transversal local de siete etapas con navegación directa y advertencias no bloqueantes.
+- Perfil específico de cabina de flujo y reconocimiento de muflas; sugerencias no cambian la aplicabilidad por sí solas.
+- Revisión de trabajo y última revisión firmada visibles; se conserva el mecanismo P12 y el esquema de intercambio.
+- Sin cambios de reglas Firebase. Pendiente validar navegador, compilación y conexiones externas; prueba histórica de termohigrómetro falla (6 != 3).
+
+## V1.1.457 · ELISA SMART INVENTORY & P12
+- Inventario compacto con controles desplegables; centro QR con búsqueda, selección filtrada y contador; conserva dimensiones e identificadores.
+- Consulta de equipo: familia, datos técnicos pendientes explícitos, impresión individual y firma contextual.
+- P12: QR documental de identificación (revisión y huella de contenido) antes de firmar; SHA-256 del PDF final calculado localmente. No constituye verificación pública en línea.
+- Solicitud de reincorporación desde fuera de servicio genera pendiente PG0413 sin activar el equipo. La evaluación formal completa sigue pendiente.
+- Sin cambios en reglas Firebase. Validación de sintaxis y pruebas locales; compilación y firma real pendientes.
+
+## V1.1.458 — ELISA PDF MASTER
+- Rediseño de ficha PDF, secciones adaptativas, encabezado repetido, controles y QR diferenciados.
+
+## V1.1.459 — ELISA SMART VERIFY
+QR documental URL, registro público por revisión, puntero de última publicación, comparación SHA-256 local y descarga autorizada. Conserva P12 y QR físico.
+
+## V1.1.461
+Perfil técnico por marca/modelo, publicación por Calidad y revisiones independientes. Requiere desplegar firestore.rules.
+
+## 1.1.462
+Centro de calibración interna: indicadores interactivos, alertas documentales independientes y menú contextual único. Sin cambios de reglas.
+
+## V1.1.463 — ELISA SMART CALIBRATION REPORT
+- Estilo de informes nuevos de conductividad, OD, UV y calibración general: encabezado celeste, secciones, tablas adaptativas con cabecera repetida y estados diferenciados.
+- Menú contextual flotante sin expansión de filas.
+- No modifica reglas Firebase, cálculos ni archivos archivados. Pendiente validación visual y compilación con dependencias.
+
+## V1.1.464 — ELISA SMART HISTORICAL PDF
+- Reconstrucción local bajo demanda de informes internos con datos estructurados históricos; copia explícitamente sin firma, original intacto.
+- Acciones ELISA en Calibración Interna, Expediente e historial. Sin escrituras ni cambios de reglas.
+- Turbidez usa tablas ELISA; Captador MP encabezado celeste. No se reemplazan firmas ni se recalculan controles.
+- Pendiente: validación visual con registros reales y flujo de nueva firma/revisión documental. Sin datos suficientes se conserva consulta original.
+
+## V1.1.465 — ELISA SMART PDF ENGINE
+- Encabezado común y tablas compactas para siete generadores; flujo continuo en conductividad, OD y UV.
+- Originales firmados y reglas sin cambios. Validación visual y build pendientes.
+
+## V1.1.467
+- Comparación canónica de datos, revisión desde servidor y menú oficial único.
+- Sin cambios en reglas Firebase.
+
+V1.1.473: motor de deriva firmado OD; otras familias sin migrar.
+
+## V1.1.476
+- OD: se eliminan las acciones de copia histórica ELISA; se conserva el PDF original y el flujo normal de generación y firma con QR.
+
+## V1.1.479 — ELISA SMART TRACEABILITY
+Seguimiento transaccional en el mismo evento manual; sin cambios de disponibilidad ni reglas Firebase.
+
+## V1.1.480 — ELISA SMART EVENT EXPERIENCE
+- Panel de equipo, expedientes abiertos y progreso visual.
+
+## V1.1.481 — ELISA SMART EVENT CONTINUITY
+- Acceso directo al seguimiento histórico, contador de expedientes formalizados y corrección transaccional que conserva etapas.
+
+## V1.1.482 — ELISA SMART EVENT FOLLOW-UP
+- Datos de proveedor y fechas para revisión externa; continuidad inmediata y responsable técnico por etapa.
+
+## V1.1.495
+Dosímetros: una magnitud sugerida, selección de 94/114 dB a 1 kHz, un punto por ejecución, confirmación de criterio y patrón. Sin migración de fichas existentes.
+
+## V1.1.498
+- PDF de verificación: estilo ELISA, QR informativo P12 para todos los perfiles, presentación numérica sin residuos binarios.

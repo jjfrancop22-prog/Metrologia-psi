@@ -1,0 +1,4 @@
+V1.1.471 ELISA SMART MAINTENANCE PDF
+Mejoras visuales, avance documental y PDF. Sin cambios FEI, P12 ni reglas Firebase.
+Prueba local: npm install && npm run dev. Compilar: npm run build.
+Los PDF archivados no se regeneran automáticamente.

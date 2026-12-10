@@ -1,0 +1,4 @@
+V1.1.447 — ELISA SMART EQUIPMENT MASTER · etapa 01
+Base V1.1.446. Clasificación tipo/familia, sugerencias locales, estado inicial automático, fecha de puesta inicial protegida para equipos nuevos. Clasificación en huella y PDF de ficha. Sin migración masiva ni cambios de reglas Firebase.
+Pruebas: node tests/master-profile.test.mjs; npm install; npm run dev; npm run build.
+Piloto: PG0413 completo y autorización aún pendientes. No usar para liberar equipos en producción. Guardar borrador conserva comportamiento previo (registro preliminar en Firebase). Probar en proyecto Firebase de pruebas. Clasificación existente opcional; nuevas fichas requieren tipo y familia al finalizar el registro inicial.

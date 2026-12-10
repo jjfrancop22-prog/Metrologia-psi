@@ -21,6 +21,7 @@ export function equipmentDocumentSnapshot(e={}){
     code:clean(e.code), name:clean(e.name), status:clean(e.status), location:clean(e.location),
     responsible:clean(e.responsible), criticality:clean(e.criticality), impactsResults:!!e.impactsResults,
     intendedUse:clean(e.intendedUse), useRestrictions:clean(e.useRestrictions),
+    ...(e.masterProfile?.type||e.masterProfile?.family?{masterProfile:{type:clean(e.masterProfile.type),family:clean(e.masterProfile.family)}}:{}),
     technical:{
       manufacturer:clean(t.manufacturer),brand:clean(t.brand),model:clean(t.model),serialNumber:clean(t.serialNumber),
       acquisitionDate:clean(t.acquisitionDate),commissioningDate:clean(t.commissioningDate),powerSupply:clean(t.powerSupply),

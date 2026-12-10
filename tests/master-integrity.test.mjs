@@ -1,0 +1,4 @@
+import assert from 'node:assert/strict';
+import {reviewMaster} from '../src/services/masterIntegrity.mjs';
+const d={metrologyApplicability:'SI',metrologicalCharacteristics:[{magnitude:'Temperatura',unit:'°C'}],correctionControl:{applicability:'APLICA'},plans:{calibration:{required:true,modality:'EXTERNA',external:{points:[{frequencyMonths:12}]}},verification:{required:true,strategy:'FIJO',modality:'INTERNA'},maintenance:{preventiveRequired:true,preventiveModality:'EXTERNO'}},approval:{state:'BORRADOR'}};
+const rows=reviewMaster(d);assert.equal(rows.length,7);assert.ok(rows.find(x=>x.tab==='metro').issues.includes('Fuente de corrección'));assert.equal(rows.find(x=>x.tab==='cal').issues.length,0);assert.ok(rows.find(x=>x.tab==='ver').issues.includes('Punto fijo'));assert.equal(rows.find(x=>x.tab==='maint').issues.length,0);assert.ok(rows.find(x=>x.tab==='state').issues.includes('Revisión documental pendiente'));console.log('6 comprobaciones de integridad correctas');

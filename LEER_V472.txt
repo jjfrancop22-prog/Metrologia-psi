@@ -1,0 +1,1 @@
+V1.1.472: rediseño OD, resumen metrológico, trazabilidad y progreso experimental. Ecuaciones, EMP, P12 y reglas intactos. Prueba visual y firma real pendientes.
