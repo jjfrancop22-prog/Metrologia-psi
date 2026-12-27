@@ -68,10 +68,23 @@ export async function addDossierDocument(data,file,user){
  return persistBinaryThenMetadata({...data,uploadPolicy:{recommendedBytes:EVIDENCE_RECOMMENDED_BYTES,maxBytes:EVIDENCE_MAX_BYTES,sizeBytes:file.size,level:policy.level}},file,user,'FILE');
 }
 
-export async function addGeneratedDossierDocument(data,blob,fileName,user){
+export async function addGeneratedDossierDocument(data,blob,fileName,user,options={}){
  if(!data.equipmentId)throw new Error('Equipo inválido.');
  if(!blob)throw new Error('Documento generado inválido.');
  const file=new File([blob],fileName||'documento_generado.pdf',{type:blob.type||'application/pdf'});
+ if(options.atomic){
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if(bytes.length>6*1024*1024)throw new Error('El archivo supera 6 MB.');
+  const ref=doc(collection(db,'equipmentDocuments')),batch=writeBatch(db),size=700*1024;
+  let chunkCount=0;
+  for(let offset=0;offset<bytes.length;offset+=size){
+   const chunk=doc(collection(db,'equipmentDocumentChunks'));
+   batch.set(chunk,{documentId:ref.id,index:chunkCount++,data:Bytes.fromUint8Array(bytes.slice(offset,offset+size)),createdAt:serverTimestamp()});
+  }
+  batch.set(ref,baseData(data,user,{sourceType:'GENERATED',fileName:file.name,fileType:file.type,fileSize:bytes.length,storageMode:'FIRESTORE_CHUNKS',chunkCount,uploadedAt:serverTimestamp()}));
+  await batch.commit();
+  return ref.id;
+ }
  return persistBinaryThenMetadata(data,file,user,'GENERATED');
 }
 

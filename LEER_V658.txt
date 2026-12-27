@@ -1,0 +1,2 @@
+ELISA SMART VOLUMETRIC V1.1.658
+Lector de tabla ELICROM multipunto, identificación con ceros equivalentes, fecha de calibración y certificado principal. EMP de ficha prioritario con aviso de discrepancia. Riesgo con |error|+U, deriva por punto e intervalo sugerido máximo 12 meses. Histórico individual existente. Pipetas de pistón y formatos no reconocidos requieren transcripción manual. No se modifican reglas Firebase. Prueba del lector con texto extraído del certificado real; falta prueba integral en navegador/Firebase.

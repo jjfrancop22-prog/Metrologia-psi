@@ -1,0 +1,1 @@
+V1.1.641: selección masiva MV elegibles, corrección individual transaccional con justificación común, exclusión de EI y evaluaciones iniciadas. Reglas sin cambios. No autoriza uso.

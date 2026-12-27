@@ -1,0 +1,8 @@
+V1.1.628 — ELISA volumetría compacta
+Desde la carpeta descomprimida (contiene firebase.json y firestore.rules):
+  npx firebase-tools login
+  npx firebase-tools projects:list
+  npx firebase-tools deploy --only firestore:rules --project ID_REAL_DEL_PROYECTO
+Sustituya ID_REAL_DEL_PROYECTO por el ID de su proyecto existente. No usar firebase init ni crear otro proyecto. Antes de publicar, respalde las reglas actualmente publicadas y compare si hubo cambios fuera de esta versión. Las reglas incluidas son las de V627, con ruta privada users/{uid}/mvDrafts/{id}; no se amplían permisos.
+Después recargue la aplicación e inicie sesión. Pruebe guardar borrador y recuperarlo.
+Para crear unidades: guarde ficha maestra, expanda su grupo y pulse Crear unidad por lote. Máximo 100 por operación; registros secuenciales, si hay fallo revise inventario antes de reintentar. No autoriza el lote ni cambia la planificación externa existente.

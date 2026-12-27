@@ -9,3 +9,19 @@
 #cpqCalc .met-table{border-collapse:collapse;width:100%}
 #cpqCalc .met-table th,#cpqCalc .met-table td{border:1px solid #b8cedf;padding:11px;text-align:left}
 #cpqCalc .met-table th{background:#dcebf6;color:#184c74}
+/* ELISA sonómetros: una matriz de decisión, sin duplicar datos primarios. */
+.sono-compact #ecGenericAnalysisTableWrap,.sono-compact #ecLegacyHint,.sono-compact #ecSonometerMeta,.sono-compact #ecExtractPreview,.sono-compact #ecSonometerSmart .row-actions,.sono-compact #ecSonometerSmart > small,.sono-compact #ecCurrentCertHint {display:none!important}
+.sono-compact #ecAnalysisResult {overflow-x:auto}
+.sono-compact #ecAnalysisResult .met-table th,.sono-compact #ecAnalysisResult .met-table td {padding:8px 6px;font-size:12px;white-space:normal}
+
+.bath364-compact #miDynamicSections td{padding:5px 9px!important}.bath364-compact #miDynamicSections .control{min-height:30px;padding:5px 8px}.bath364-compact #miDynamicSections .view-title{margin:12px 0 6px;padding:8px 12px}.bath364-compact #miDynamicSections .miMaterialRow td:nth-child(2){font-size:11px}
+.elisa-mass-panel {border:1px solid #b7d9d3;background:#f5faf9;padding:16px;border-radius:14px;margin:12px 0;}
+.elisa-mass-panel table {min-width:1050px;font-size:12px;}
+.elisa-mass-panel th {white-space:nowrap;}
+.elisa-mass-panel #mwSummary {padding:12px;background:#e6f2f0;border-radius:8px;font-weight:600;}
+.elisa-mass-panel .table{table-layout:auto;min-width:1100px;width:100%}.elisa-mass-panel .table th,.elisa-mass-panel .table td{padding:5px 6px!important;white-space:nowrap;font-size:12px}.elisa-mass-panel .table input.control{min-width:72px!important;width:100%!important;max-width:125px;padding:6px!important;min-height:32px}.elisa-mass-panel #mwPastePanel{background:#fff;border:1px solid #b7d9d3;border-radius:9px;padding:12px;margin:10px 0}.elisa-mass-panel #mwPastePanel summary{cursor:pointer;font-weight:650;color:#145653}.elisa-mass-panel #mwPaste{font-family:monospace;margin:8px 0}.elisa-mass-panel .mwOut{font-variant-numeric:tabular-nums}
+.mv-lot-card{border:1px solid #cbddea;border-radius:12px;padding:14px;margin:10px 0;background:#f7fafc}.mv-lot-card summary{cursor:pointer;color:#174d73;padding:6px}.mv-lot-card .mv-actions{margin:10px 0}
+.mv-kpis631{grid-template-columns:repeat(4,minmax(0,1fr))}.mv-toolbar631{display:flex;align-items:center;gap:16px;margin:14px 0}.mv-toolbar631 input{max-width:460px}.mv-tree631{border:1px solid #c9dce9;border-radius:12px;background:#fff;margin:9px 0;overflow:hidden}.mv-tree631>summary{padding:14px;cursor:pointer;background:#eaf3f9}.mv-tree631>summary span{display:inline-block;margin-left:20px}.mv-treebody631{padding:12px}.mv-group631,.mv-maker631{border:1px solid #d7e4ee;border-radius:8px;margin:9px 0;padding:10px}.mv-group631>summary,.mv-maker631>summary{cursor:pointer;padding:6px;color:#17496c}.mv-maker631{background:#f5f9fc}.mv-tree631 .mv-actions{margin:6px 0}@media(max-width:700px){.mv-kpis631{grid-template-columns:repeat(2,minmax(0,1fr))}.mv-toolbar631{flex-wrap:wrap}.mv-tree631>summary span{display:block;margin-left:15px}}
+
+.mv-filter639{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.mv-metrics639{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:12px}.mv-metrics639>div{background:#f1f6fa;border:1px solid #d6e4ee;border-radius:8px;padding:10px}.mv-metrics639 small{display:block;color:#56758d;font-size:11px;margin-bottom:5px}.mv-metrics639 strong{color:#143b5b;font-size:14px}.mv-page .mv-kpis631{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+.mv643-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:12px 0}.mv643-grid>div{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid #cbddea;border-radius:10px;background:#f4f9fc}.mv643-grid small{color:#52738e}.mv-strategy643{margin-top:16px}.mv-elisa628 .mv-kpis strong{overflow-wrap:anywhere;font-size:1rem}

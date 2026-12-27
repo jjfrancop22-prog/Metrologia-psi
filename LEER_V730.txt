@@ -1,0 +1,1 @@
+V1.1.730: propuestas automáticas en catálogo, lectura conservadora de PDF con filas rotuladas, sin aprobación automática. PDF SAE original no incluido; validar formato real. Pruebas unitarias y sintaxis ejecutadas; Firebase no probado.

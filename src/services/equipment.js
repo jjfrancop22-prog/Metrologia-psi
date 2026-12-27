@@ -1,3 +1,4 @@
+import {mvReference} from './volumetricProfile.mjs';
 import {normalizeMasterProfile,initialStatus} from './masterProfile.mjs';
 import {pendingRelease} from './releasePolicy.mjs';
 import {
@@ -50,6 +51,7 @@ export function normalizeEquipment(payload){
       })).filter(x=>x.name)
     },
 
+    ...(payload.balanceMaintenanceConfig ? {balanceMaintenanceConfig:payload.balanceMaintenanceConfig} : {}),
     metrologicalControlRequired: payload.metrologicalControlRequired !== false,
     ...(payload.metrologyApplicability ? {metrologyApplicability:payload.metrologyApplicability,metrologyApplicabilityReason:clean(payload.metrologyApplicabilityReason)} : {}),
     qrUrl: clean(payload.qrUrl),
@@ -188,7 +190,7 @@ export async function createEquipment(payload, user){
   if(!user?.uid) throw new Error('La sesión de Firebase no está disponible. Vuelva a iniciar sesión.');
   const data = normalizeEquipment(payload);
   const ref=doc(collection(db,'equipment'));
-  const condition=payload.incorporationCondition||'EXISTENTE';
+  const condition=mvReference(payload)?'EXISTENTE':(payload.incorporationCondition||'EXISTENTE');
   const fresh=condition==='NUEVO';
   if(!initialStatus(condition))throw Error('Condición de incorporación inválida.');
   data.status=initialStatus(condition);
@@ -321,7 +323,7 @@ export async function changeEquipmentStatus(id, status, reason, user){
   if(before.releasePending && status==='ACTIVO')throw Error('PG0413 pendiente: requiere evaluación técnica.');
   if(before.status==='BAJA' && status==='ACTIVO')throw Error('Una baja definitiva requiere revisión administrativa y técnica.');
   if(before.status==='FUERA DE SERVICIO' && status==='ACTIVO'){
-    await runTransaction(db,async tx=>{const fresh=await tx.get(ref);if(!fresh.exists()||fresh.data().status!=='FUERA DE SERVICIO'||fresh.data().releasePending)throw Error('El estado cambió; vuelva a consultar el equipo.');const event=doc(collection(db,'operationsHistory'));tx.set(event,{...pendingRelease(before,id,'Reincorporación: '+clean(reason),user,new Date().toISOString().slice(0,10)),createdAt:serverTimestamp()});tx.update(ref,{releasePending:true,statusReason:clean(reason),updatedAt:serverTimestamp(),updatedBy:user.uid});});
+    await runTransaction(db,async tx=>{const fresh=await tx.get(ref);if(!fresh.exists()||fresh.data().status!=='FUERA DE SERVICIO'||fresh.data().releasePending)throw Error('El estado cambió; vuelva a consultar el equipo.');const event=doc(collection(db,'operationsHistory'));tx.set(event,{...pendingRelease(before,id,'Reincorporación: '+clean(reason),user,new Date().toISOString().slice(0,10)),createdAt:serverTimestamp()});tx.update(ref,{releasePending:true,releaseEvaluation:null,releaseDraft:null,statusReason:clean(reason),updatedAt:serverTimestamp(),updatedBy:user.uid});});
     await writeAudit({actorUid:user.uid,action:'RELEASE_REQUEST',module:'INVENTARIO_MAESTRO',entityId:id,before:{status:before.status},after:{status:before.status,releasePending:true}});return;
   }
   await updateDoc(ref,{status,statusReason:clean(reason),updatedAt:serverTimestamp(),updatedBy:user.uid});
@@ -353,7 +355,16 @@ export async function updateEquipmentCurrentControl(id,controlType,data,user,mod
  }
  // Compatibilidad: mantenemos el control genérico solo como último evento, sin usarlo para mezclar modalidades en las vistas nuevas.
  current[base]={...(current[base]||{}),...data};
- const candidate={...before,currentControl:current};
+ let plans=before.plans||{};
+ const approved=Number(data?.intervalAnalysis?.approvedInterval);
+ if(base==='calibration'&&suffix==='External'&&data?.intervalAnalysis?.applied===true&&Number.isInteger(approved)&&approved>0){
+   const calibration=plans.calibration||{},external=calibration.external||{};
+   const updatedExternal=data.calibrationPoint?{...external,points:(external.points||[]).map(pt=>String(pt.id)===String(data.calibrationPoint.id)?{...pt,frequencyMonths:data.intervalAnalysis?.exception?.oneCycle?12:approved,provider:data.provider||pt.provider||''}:pt)}:{...external,frequencyMonths:data.intervalAnalysis?.exception?.oneCycle?12:approved,provider:data.provider||external.provider||''};
+   plans={...plans,calibration:{...calibration,external:updatedExternal}};
+ }
+ const hold=base==='calibration'&&suffix==='External'&&data.result==='NO CONFORME'&&before.status!=='BAJA';
+ const statusPatch=hold?{status:'FUERA DE SERVICIO',statusReason:`Calibración externa no conforme: ${data.certificateNumber||''}`}:{ };
+ const candidate={...before,...statusPatch,plans,currentControl:current};
  const afterHash=await hashEquipmentSnapshot(candidate);
  const ds=before.documentStatus||{};
  let documentStatus=ds;
@@ -362,8 +373,8 @@ export async function updateEquipmentCurrentControl(id,controlType,data,user,mod
    const working=ds.workingRevision||ds.pendingRevision||String(lastNum+1).padStart(2,'0');
    documentStatus={...ds,currentSnapshotHash:afterHash,workingRevision:working,pendingRevision:working,workingState:'BORRADOR_PENDIENTE_FIRMA',signatureState:'PENDIENTE_NUEVA_FIRMA',pendingChangeSections:Array.from(new Set([...(ds.pendingChangeSections||[]),'Control metrológico vigente'])),changedAfterSignatureAt:serverTimestamp()};
  }
- await updateDoc(ref,{currentControl:current,documentStatus,updatedAt:serverTimestamp(),updatedBy:user?.uid||''});
- await publishPublicEquipmentStatus(id,{...before,currentControl:current});
+ await updateDoc(ref,{...statusPatch,plans,currentControl:current,documentStatus,updatedAt:serverTimestamp(),updatedBy:user?.uid||''});
+ try{await publishPublicEquipmentStatus(id,candidate);}catch(err){console.warn('Control guardado; sincronización QR pendiente:',err);}
  await writeAudit({actorUid:user?.uid||'',action:'CONTROL_EXECUTION',module:'CONTROL_METROLOGICO',entityId:id,before:before.currentControl?.[key]||null,after:current[key]});
 }
 

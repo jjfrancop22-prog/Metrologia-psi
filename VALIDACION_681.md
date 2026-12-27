@@ -1,0 +1,1 @@
+V1.1.681: calculadora menisco contextual, memoria local por material, transferencia al presupuesto existente. Sintaxis y cuatro pruebas MV superadas. Interfaz navegador y Firebase no comprobados. No modifica reglas ni firma.

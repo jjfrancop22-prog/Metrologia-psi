@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {mvHasLot,mvHierarchy,mvLotRoles} from '../src/services/mvLots.mjs';
+for(const v of ['NA','N/A','N.A.','---','','Sin documentar','No aplica',null])assert.equal(mvHasLot(v),false);
+assert.equal(mvHasLot('06.08'),true);
+const r=(n,lot,rep='No')=>({id:String(n),code:'MV-02-'+n,technical:{customFields:[{name:'Lote fabricante',value:lot},{name:'Unidad representativa propuesta',value:rep}]}});
+const units=[r(10,'NA','Sí'),r(11,'NA'),r(12,'NA'),r(2,'06.08','Sí'),r(8,'06.08')];
+const lots=mvHierarchy(units)[0].groups.get('').lots;assert.equal(lots.size,2);assert.equal(lots.get('06.08').units.length,2);assert.equal(mvLotRoles(units.slice(0,3))['11'],'Verificación interna propuesta');assert.equal(mvLotRoles(units.slice(3))['8'],'Verificación interna propuesta');
+console.log('Control individual y lotes identificados: OK');
+const rep=r(4,'06.10','Sí'), member=r(3,'06.10');
+member.technical.customFields.push({name:'Modalidad volumétrica',value:'Individual'});
+assert.equal(mvLotRoles([rep,member])['3'],'Verificación interna propuesta');
+assert.equal(mvLotRoles([rep,member])['4'],'Calibración externa propuesta');

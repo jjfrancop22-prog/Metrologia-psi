@@ -1,0 +1,12 @@
+const profiles={
+ console:{label:'Consola de muestreo isocinético',tasks:['Inspeccionar carcasa y limpiar superficies accesibles','Revisar alimentación, cables y conectores','Inspeccionar conexiones neumáticas y válvulas','Inspeccionar DGM y manómetros sin alterar ajustes'],checks:['Encendido e indicadores operativos','Regulación de flujo y respuesta de válvulas','Hermeticidad según procedimiento aprobado; registrar evidencia']},
+ pump:{label:'Bomba de succión',tasks:['Limpiar exterior e inspeccionar carcasa','Revisar alimentación y conexiones de entrada y salida','Inspeccionar filtros, sellos y empaques accesibles según fabricante'],checks:['Funcionamiento sin ruido o vibración anormal','Capacidad de vacío según requisito operativo aprobado; registrar evidencia','Ausencia de fugas según procedimiento']},
+ pitot:{label:'Tubo Pitot',tasks:['Limpiar exterior y conductos sin modificar geometría','Inspeccionar corrosión, deformaciones y aberturas','Revisar alineación y conexiones neumáticas'],checks:['Conductos libres de obstrucciones','Integridad geométrica según método aplicable','Hermeticidad según procedimiento aprobado; registrar evidencia']},
+ thermocouple:{label:'Termocupla',tasks:['Limpiar sensor sin dañar la unión','Inspeccionar sonda, corrosión y deformaciones','Revisar cable de compensación y conectores'],checks:['Continuidad y respuesta del sensor','Lectura estable con indicador compatible']}
+};
+export function isokineticMaintenanceTemplate(e={}){
+ const code=String(e.code||'').trim().toUpperCase().match(/^EI[-/]200[-/]0?(\d+)$/); if(!code)return null;
+ const n=Number(code[1]),kind=({1:'console',3:'pump',4:'pitot',5:'thermocouple',6:'thermocouple',7:'thermocouple',8:'thermocouple'})[n];if(!kind)return null;
+ const p=profiles[kind], application=({5:'Chimenea / Pitot',6:'DGM',7:'Caja caliente',8:'Caja de salida'})[n];
+ return {id:`psi-isokinetic-${kind}`,name:`${p.label}${application?' · '+application:''} · ELISA`,family:'Emisiones isocinéticas',active:true,isokineticCare:true,documentCode:'PSI-PG0416',documentVersion:'04',objectiveHint:`Conservación y comprobación funcional de ${p.label}${application?' ('+application+')':''}. No sustituye calibración ni verificación metrológica.`,materials:[],activities:p.tasks.map(task=>({task,required:true})),functionalChecks:p.checks.map(check=>({check,required:true})),controlChecks:[],photoPolicy:{enabled:true,beforeMax:2,afterMax:2}};
+}

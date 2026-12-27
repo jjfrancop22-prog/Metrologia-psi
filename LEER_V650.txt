@@ -1,0 +1,2 @@
+V1.1.650 — Disponibilidad integral
+Acceso directo por fila a disponibilidad y ficha individual. Registro MV admite existente fuera de servicio. Tras guardar unidad individual abre ficha. Regularización conserva criterios y reglas V649; no activa automáticamente registros previos. Validar en Firebase real.

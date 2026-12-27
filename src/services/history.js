@@ -77,15 +77,15 @@ export async function applyLifecycleDecision(id,action,reason,user){
  const ref=doc(db,'operationsHistory',id), audit=doc(collection(db,'auditLogs')), release=doc(collection(db,'operationsHistory'));
  const result=await runTransaction(db,async tx=>{
   const snap=await tx.get(ref);if(!snap.exists())throw Error('Expediente no disponible.');const m=snap.data(),lc=m.lifecycle||{};
-  if(m.source!=='MANUAL_HISTORY'||lc.stage!=='CERRADO'||!['CONTINUAR FUERA DE SERVICIO','NUEVA INTERVENCION PROPUESTA','BAJA PROPUESTA'].includes(lc.steps?.at(-1)?.decision))throw Error('Decisión no aplicable.');
+  if(m.source!=='MANUAL_HISTORY'||lc.stage!=='CERRADO'||!(action==='return'?lc.steps?.at(-1)?.decision==='RETORNO PROPUESTO': ['CONTINUAR FUERA DE SERVICIO','NUEVA INTERVENCION PROPUESTA','BAJA PROPUESTA'].includes(lc.steps?.at(-1)?.decision)))throw Error('Decisión no aplicable.');
   const eq=doc(db,'equipment',m.equipmentId),es=await tx.get(eq);if(!es.exists())throw Error('Equipo no disponible.');const e=es.data(),date=new Date().toISOString(),record={date,reason:reason.trim(),actor:user.email||user.uid,actorUid:user.uid};
   let lifecycle,patch;
   if(action==='hold'){
    if(lc.operationalAction||e.releasePending||!['ACTIVO','RESTRINGIDO','EN MANTENIMIENTO','FUERA DE SERVICIO'].includes(e.status))throw Error('Estado cambiado o retiro ya registrado. Consulte nuevamente.');
    lifecycle={...lc,operationalAction:{...record,previousStatus:e.status,status:'FUERA DE SERVICIO'}};patch={status:'FUERA DE SERVICIO',statusReason:reason.trim()};
   }else if(action==='return'){
-   if(!lc.operationalAction||lc.reincorporation||e.status!=='FUERA DE SERVICIO'||e.releasePending)throw Error('Reincorporación no disponible.');
-   lifecycle={...lc,reincorporation:{...record,releaseId:release.id}};patch={releasePending:true,statusReason:reason.trim()};
+   if(lc.reincorporation||e.status!=='FUERA DE SERVICIO'||e.releasePending)throw Error('Reincorporación no disponible.');
+   lifecycle={...lc,reincorporation:{...record,releaseId:release.id}};patch={releasePending:true,releaseEvaluation:null,releaseDraft:null,releaseOriginOperationId:id,statusReason:reason.trim()};
    tx.set(release,{...pendingRelease(e,m.equipmentId,'Reincorporación: '+reason.trim(),user,date.slice(0,10)),originOperationId:id,createdAt:serverTimestamp()});
   }else throw Error('Acción desconocida.');
   tx.update(eq,{...patch,updatedAt:serverTimestamp(),updatedBy:user.uid});tx.update(ref,{lifecycle,updatedAt:serverTimestamp(),updatedBy:user.uid});

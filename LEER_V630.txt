@@ -1,0 +1,1 @@
+V1.1.630: PDF volumétrico especializado, QR identificativo, paginación y datos reales del inventario. Sin cambios de reglas Firebase. Vista preliminar sin firma; no autoriza uso.

@@ -1,0 +1,4 @@
+V1.1.627 — Publicar firestore.rules en Firebase antes de usar borradores remotos.
+Nueva ruta privada users/{uid}/mvDrafts/{id}. No se amplían los permisos existentes.
+Los campos admiten opciones sugeridas y escritura libre. EMP recuperado de fichas equivalentes documentadas, sujeto a confirmación; no se incluyen tablas ISO no verificadas.
+Si falla Firebase, se conserva respaldo local y se puede reintentar Guardar borrador.

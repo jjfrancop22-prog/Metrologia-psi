@@ -1,0 +1,1 @@
+Registrar MV-22A como ficha base; agregar unidades desde su grupo. Para otra base registrar MV-22B. Los códigos anteriores se conservan. Revisar lote fabricante por unidad. No requiere nuevas reglas.

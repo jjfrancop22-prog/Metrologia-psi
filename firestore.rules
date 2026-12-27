@@ -23,6 +23,20 @@ service cloud.firestore {
         && request.auth.token.psiUntil is int
         && request.time.toMillis() < request.auth.token.psiUntil * 1000;
     }
+    match /traceCounters/{id} {
+      allow read, create, update: if isQualityCoordinator();
+      allow delete: if false;
+    }
+    match /{kind}/{id} {
+      allow read: if kind in ['traceMaterials','traceMethods'] && signedIn();
+      allow create: if kind in ['traceMaterials','traceMethods'] && isQualityCoordinator() && request.resource.data.revision == 1 && request.resource.data.updatedBy == request.auth.uid;
+      allow update: if kind in ['traceMaterials','traceMethods'] && isQualityCoordinator() && request.resource.data.revision == resource.data.revision + 1 && request.resource.data.updatedBy == request.auth.uid;
+      match /revisions/{rev} {
+        allow read: if kind in ['traceMaterials','traceMethods'] && signedIn();
+        allow create: if kind in ['traceMaterials','traceMethods'] && isQualityCoordinator() && request.resource.data.updatedBy == request.auth.uid;
+        allow update, delete: if false;
+      }
+    }
     match /fieldCheckoutPermits/{id} {
       allow read, write: if false;
     }
@@ -53,6 +67,11 @@ service cloud.firestore {
       }
     }
 
+    match /users/{uid}/mvDrafts/{id} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['values','closed','updatedAt']) && request.resource.data.values is map && request.resource.data.closed is bool && request.resource.data.updatedAt == request.time;
+      allow list, delete: if false;
+    }
     match /users/{uid} {
       allow read: if signedIn();
       allow create, update: if signedIn() && request.auth.uid == uid;
@@ -136,7 +155,51 @@ service cloud.firestore {
       allow update, delete: if false;
     }
     match /equipment/{equipmentId} {
-      allow read, create, update: if signedIn();
+      allow read: if signedIn();
+      allow create: if signedIn() && (!request.resource.data.keys().hasAny(['balanceMaintenanceConfig','vigilanceAuthorization']) || isQualityCoordinator());
+      allow update: if signedIn() && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['balanceMaintenanceConfig','vigilanceAuthorization']) || isQualityCoordinator()) && (
+        (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['releaseAuthorization']) &&
+         (!(resource.data.get('releasePending',false) == true) ||
+          (request.resource.data.get('releasePending',false) == true && request.resource.data.status != 'ACTIVO')))
+        || (isQualityCoordinator() && resource.data.status == 'FUERA DE SERVICIO'
+            && resource.data.get('masterProfile',{}).get('type','') == 'VOLUMETRICO'
+            && resource.data.get('activeRecord',true) == true
+            && resource.data.get('releaseOriginOperationId',null) == null
+            && resource.data.get('releaseEvaluation',null) == null
+            && resource.data.get('releaseDraft',null) == null
+            && resource.data.get('releaseAuthorization',null) == null
+            && resource.data.get('lifecycle',{}).get('operationalAction',null) == null
+            && resource.data.get('lifecycle',{}).get('reincorporation',null) == null
+            && ((resource.data.incorporationCondition == 'NUEVO' && resource.data.get('releasePending',false) == true)
+                || (resource.data.incorporationCondition == 'EXISTENTE' && resource.data.get('releasePending',false) == false && resource.data.get('incorporationCorrection',null) != null && resource.data.incorporationCorrection.get('restored',false) == false))
+            && get(/databases/$(database)/documents/operationsHistory/$( 'release-initial-' + equipmentId )).data.source == 'SMART_RELEASE'
+            && request.resource.data.status == 'ACTIVO' && request.resource.data.releasePending == false
+            && request.resource.data.incorporationCondition == 'EXISTENTE'
+            && request.resource.data.incorporationCorrection.restored == true
+            && request.resource.data.incorporationCorrection.actor == request.auth.uid
+            && request.resource.data.incorporationCorrection.reason.size() > 0
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','incorporationCondition','releasePending','incorporationCorrection','updatedAt','updatedBy']))
+        || (isQualityCoordinator() && resource.data.get('releasePending',false) == true
+            && resource.data.status == 'FUERA DE SERVICIO' && request.resource.data.status == 'FUERA DE SERVICIO'
+            && resource.data.get('masterProfile',{}).get('type','') == 'VOLUMETRICO'
+            && resource.data.get('releaseOriginOperationId',null) == null
+            && resource.data.get('releaseEvaluation',null) == null && resource.data.get('releaseDraft',null) == null
+            && resource.data.get('releaseAuthorization',null) == null
+            && request.resource.data.releasePending == false && request.resource.data.incorporationCondition == 'EXISTENTE'
+            && request.resource.data.incorporationCorrection.actor == request.auth.uid
+            && request.resource.data.incorporationCorrection.reason.size() > 0
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['incorporationCondition','releasePending','incorporationCorrection','updatedAt','updatedBy']))
+        || (isQualityCoordinator() && resource.data.get('releasePending',false) == true &&
+            resource.data.status == 'FUERA DE SERVICIO' && request.resource.data.releasePending == false &&
+            request.resource.data.status == 'ACTIVO' && resource.data.releaseEvaluation.decision == 'CONFORME' &&
+            request.resource.data.releaseAuthorization.documentId == resource.data.releaseEvaluation.documentId &&
+            request.resource.data.releaseAuthorization.authorizedBy == request.auth.uid &&
+            get(/databases/$(database)/documents/equipmentDocuments/$(resource.data.releaseEvaluation.documentId)).data.signature.signed == true &&
+            get(/databases/$(database)/documents/equipmentDocuments/$(resource.data.releaseEvaluation.documentId)).data.equipmentId == equipmentId &&
+            get(/databases/$(database)/documents/equipmentDocuments/$(resource.data.releaseEvaluation.documentId)).data.category == 'PUESTA_MARCHA' &&
+            get(/databases/$(database)/documents/equipmentDocuments/$(resource.data.releaseEvaluation.documentId)).data.generatedData.decision == 'CONFORME' &&
+            get(/databases/$(database)/documents/equipmentDocuments/$(resource.data.releaseEvaluation.documentId)).data.status == 'VIGENTE')
+      );
       allow delete: if false;
     }
 

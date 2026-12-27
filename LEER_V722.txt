@@ -1,0 +1,2 @@
+V1.1.722 — ELISA SMART MRC DOCUMENTAL
+Certificado: vista previa local, enlace HTTPS, reutilización por fabricante/producto/lote, deduplicación SHA-256. El borrador puede guardarse si falla Storage, indicando PDF pendiente. La autorización sigue exigiendo PDF archivado y firma P12; un enlace por sí solo no autoriza. Configure Storage antes de firmar. No se modificaron reglas. Ficha PG0505-06 con QR, trazabilidad y u estándar. Validar en entorno real antes de producción.

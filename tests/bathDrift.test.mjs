@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {parseBathRows,evaluateBath} from '../src/services/bathDrift.mjs';
+const rows=parseBathRows({pages:[['Corrección Incertidumbre','44,5 44,5 44,7 0,2 0,1 0,1 0,2 2,00']]});assert.equal(rows.length,1);assert.equal(rows[0].error,-.2);assert.equal(rows[0].uncertainty,.2);
+const p={date:'2025-05-16',cert:'A',point:'44.5',error:-.1,uncertainty:.1},c={date:'2026-05-26',cert:'B',point:'44.5',error:-.5,uncertainty:.1};const r=evaluateBath(p,c,1,12);assert.equal(r.suggestion,9);assert.equal(evaluateBath(p,{...c,uncertainty:.6},1,12).suggestion,0);assert.equal(evaluateBath(p,{...c,uncertainty:.6},1,12).drift,r.drift);assert.throws(()=>evaluateBath(p,{...c,point:'35'},1,12));console.log('bath tests OK');

@@ -1,0 +1,1 @@
+V1.1.637: códigos con y sin literal; ficha sin literal válida, numeración independiente, PDF limitado a ficha exacta. No se renombran registros existentes. Reglas Firebase intactas. Prueba en navegador conectado pendiente.

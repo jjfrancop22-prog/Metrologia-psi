@@ -1,0 +1,3 @@
+import assert from 'node:assert/strict';import {evaluateRD125} from '../src/services/rd125Drift.mjs';
+const rows=[1.5,1.8,1.1,1.4,1.5].map((e,i)=>({comparisonKey:String(i),error:-e,uncertainty:[1.1,1.8,1.9,1.2,1.1][i],emp:2}));
+const previous={date:'2024-08-26',rows:[1.88,1.92,1.70,1.86,3.79].map((e,i)=>({comparisonKey:String(i),error:-e}))};const ev=evaluateRD125(rows,previous,'2025-09-11');assert.equal(ev.recommendationMonths,0);assert.equal(ev.preventive,0);assert.ok(Math.abs(ev.maximum-2.73)<.02);assert.ok(Math.abs(ev.evaluated[4].drift-.183)<.001);assert.equal(ev.conformityDecision,'NO CONFORME');console.log('RD125 OK');

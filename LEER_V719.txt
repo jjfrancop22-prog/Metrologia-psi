@@ -1,0 +1,2 @@
+V1.1.719 — ELISA SMART MRC
+Ficha en cuatro pasos, propiedades múltiples, consulta de métodos vinculados, firma al final y PDF/QR existente ampliado. El catálogo sigue siendo manual; los vínculos se gestionan desde Catálogo y cobertura después de guardar. No se modificaron reglas ni almacenamiento: los certificados y fichas requieren Firebase Storage configurado. PG0505-06 sigue siendo referencia provisional. No se probó conexión real, firma P12 ni compilación completa. Sintaxis y seis pruebas existentes de trazabilidad verificadas.

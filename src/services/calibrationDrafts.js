@@ -8,7 +8,7 @@ function draftId(equipmentId, scopeKey='general'){
 export async function saveCalibrationDraft(equipmentId, scopeKey, payload, user){
   const id=draftId(equipmentId,scopeKey);
   await setDoc(doc(db,'calibrationDrafts',id),{
-    equipmentId, scopeKey:scopeKey||'', payload,
+    equipmentId, scopeKey:scopeKey||'', payload:JSON.parse(JSON.stringify(payload)),
     status:'BORRADOR', updatedAt:serverTimestamp(),
     updatedBy:user?.uid||'', updatedByEmail:user?.email||''
   },{merge:true});

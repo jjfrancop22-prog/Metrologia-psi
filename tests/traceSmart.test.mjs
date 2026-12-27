@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {propose,recoverScope} from '../src/services/traceCoverage.mjs';
+const m={name:'Boro',method:'PEE/LAB-PSI/84',reference:'HACH 8015',requirements:[]};
+const a={id:'MRC-004',name:'Boro',type:'MRC',properties:[{analyte:'Boro',method:'HACH 8015'}]};
+assert.equal(propose(m,[a])[0].proposed,true);
+assert.equal(propose({...m,requirements:[{ref:'old'}]},[a])[0].ref,'old');
+assert.equal(recoverScope('Boro | PEE/LAB-PSI/84 | Matriz: Agua | Rango: 1 a 5 mg/L',m).matrix,'Agua');
+assert.equal(recoverScope('Boro | PEE/LAB-PSI/84',m),null);
+console.log('4 pruebas de propuestas y alcance OK');
+assert.equal(recoverScope('Agua natural | Boro | PEE / LAB - PSI / 84 | HACH 8015 | 0,1 a 5 mg/L',m).matrix,'Agua natural');
+assert.equal(recoverScope('Boro | PEE/LAB-PSI/84 | HACH 8015 | Agua residual | 0,1 – 5 mg/L',m).range,'0,1 – 5 mg/L');
+assert.equal(recoverScope('Boro | PEE/LAB-PSI/840 | Agua natural | 1 a 5 mg/L',m),null);
+assert.equal(recoverScope('Boro | PEE/LAB-PSI/84 | Agua natural | 1 a 5 mg/L\nBoro | PEE/LAB-PSI/84 | Agua residual | 2 a 8 mg/L',m),null);
+console.log('4 pruebas adicionales OK');

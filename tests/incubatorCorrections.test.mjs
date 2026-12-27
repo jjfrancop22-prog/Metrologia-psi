@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {incubatorCorrectionProposal as propose} from '../src/services/thermoCorrections.mjs';
+const row={point:20,error:.43,uncertainty:.61,emp:1,correction:-.43,applyCorrection:true};
+const g={certificateNumber:'CGC-8309-003-26',date:'2026-12-15',intervalAnalysis:{conformityDecision:'CONFORME CON CORRECCIÓN OBLIGATORIA',incubator:{current:null},rows:[row]}};
+const d={generatedData:g};
+assert.equal(propose(d)[0].correction,'-0.43');assert.equal(propose(d)[0].indication,'');
+row.applyCorrection=false;assert.throws(()=>propose(d));row.applyCorrection=true;
+row.uncertainty=1.1;assert.throws(()=>propose(d));row.uncertainty=.61;
+g.intervalAnalysis.incubator.current={certificateNumber:g.certificateNumber,date:g.date,rows:[{setpoint:20,indicator:20.43,reference:20,error:.43,correction:-.43,uncertainty:.61}]};
+assert.equal(propose(d)[0].referenceValue,'20');
+console.log('OK: incubator correction import');

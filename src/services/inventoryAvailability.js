@@ -10,7 +10,7 @@ export function availability(e,tasks=[],movements=[],today=new Date().toISOStrin
  if(movements.some(m=>m.equipmentId===e.id&&m.status==='RETORNO_PENDIENTE'))return result('Pendiente','Retorno pendiente de revisión');
  if(!['ACTIVO','RESTRINGIDO'].includes(e.status))return result('Pendiente','Estado operativo no confirmado');
  if(e.metrologicalControlRequired!==false&&!controls.length)return result('Pendiente','Control metrológico sin configurar');
- for(const t of controls){const r=String(t.evidence?.generatedData?.result||t.evidence?.generatedData?.decision||t.controlResult||'').toUpperCase();if(!t.evidence||!t.lastDate||t.lastDate>today||!t.dueDate||t.dueDate<today||!['CONFORME','APTO','SATISFACTORIO','ACEPTADO'].includes(r))return result('Pendiente',`${t.type} ${t.methodName||''}: evidencia, decisión o vigencia por confirmar`);}
+ for(const t of controls){const r=String(t.evidence?.generatedData?.result||t.evidence?.generatedData?.decision||t.controlResult||'').toUpperCase();if(!t.evidence||!t.lastDate||t.lastDate>today||!t.dueDate||t.dueDate<today||!['CONFORME','APTO','SATISFACTORIO','ACEPTADO','CONFORME CON CORRECCIÓN OBLIGATORIA','CONFORME CON CORRECCION OBLIGATORIA'].includes(r))return result('Pendiente',`${t.type} ${t.methodName||''}: evidencia, decisión o vigencia por confirmar`);}
  if(e.status==='RESTRINGIDO'||e.useRestrictions)return result('Restringido',e.useRestrictions||'Restricción registrada');
  if(movements.some(m=>m.equipmentId===e.id&&m.status==='EN_CAMPO'))return result('En uso','Asignado a campo');
  return result('Disponible','Estado activo y controles aplicables comprobados');

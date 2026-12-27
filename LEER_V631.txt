@@ -1,0 +1,1 @@
+V1.1.631: vista jerárquica sin tabla duplicada. Lotes de fabricante separados dentro del grupo interno. Sin lote documentado no se habilita evaluación representativa. No modifica registros existentes ni reglas Firestore. Estados de unidades conservados. Evaluación sigue siendo borrador. Pruebas de navegador y Firebase pendientes.

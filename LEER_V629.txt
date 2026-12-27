@@ -1,0 +1,6 @@
+V1.1.629 — Control volumétrico
+Ficha maestra: intervalo referencial opcional, no programa calibración.
+Unidades nuevas: sin programación automática; botón Planificar abre editor maestro de la unidad seleccionada. Los planes existentes de unidades se conservan.
+EMP: sugerencia desde registros equivalentes, fuente seleccionable y límites nominales. No se incorpora tabla normativa no verificada.
+QR preliminar de identificación, no autenticación de documento firmado.
+Reglas Firestore sin cambios respecto a V628. Pruebas de navegador/Firebase pendientes.

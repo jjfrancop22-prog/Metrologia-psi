@@ -75,7 +75,17 @@ export async function publishPublicEquipmentStatus(id,e={}){
   try{await runTransaction(db,async tx=>{
     const previous=await tx.get(ref),old=previous.exists()?previous.data():{};
     operation=previous.exists()?'actualización':'creación';
-    if(old.equipmentId && old.equipmentId!==String(id)) throw new Error('Conflicto de identificación: el QR pertenece a otro equipo.');
+    const owner=await tx.get(doc(db,'equipment',String(id)));
+    if(!owner.exists()||clean(owner.data().code).toUpperCase()!==code) throw new Error('El código ya no corresponde al inventario vigente.');
+    const reassignment=!!old.equipmentId && old.equipmentId!==String(id);
+    if(reassignment){
+      const former=await tx.get(doc(db,'equipment',String(old.equipmentId)));
+      if(former.exists() && clean(former.data().code).toUpperCase()===code) throw new Error('Conflicto real: otro equipo conserva este código en inventario.');
+      // El vínculo anterior está obsoleto. No heredar historial ni controles de otro equipo.
+      operation='reasignación de QR obsoleto';
+      tx.set(ref,payload);
+      return;
+    }
     const next={...payload};
     if(Array.isArray(next.calibrationMethods)&&!next.calibrationMethods.length&&old.calibrationMethods?.length)delete next.calibrationMethods;
     legacy=Object.keys(old).filter(k=>!allowed.has(k));

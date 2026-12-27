@@ -1,0 +1,2 @@
+import assert from 'node:assert/strict';import {mvRisk,parseMvLabelled} from '../src/services/mvCalibration.mjs';
+assert.equal(mvRisk(.009,.01,null).months,3);assert.equal(mvRisk(.011,.01,null).months,0);assert.equal(mvRisk(.002,.01,.001).months,6);assert.equal(mvRisk(.002,.01,null).months,12);assert.equal(mvRisk(null,.01,null).months,0);assert.equal(parseMvLabelled('MV-05-4 Volumen nominal: 10 mL Error: -0,02 mL Incertidumbre expandida: 0,005 mL','MV-05-4').error,-.02);assert.throws(()=>parseMvLabelled('MV-05-40','MV-05-4'));console.log('MV OK');
